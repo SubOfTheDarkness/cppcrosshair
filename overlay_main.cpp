@@ -5,6 +5,9 @@
 #include <unistd.h>
 #include <iostream>
 #include <fstream>
+#include <vector>
+#include <cstdint>
+#include <cstring>
 #include <signal.h>
 #include <sys/stat.h>
 #include "config_parser.h"
@@ -79,23 +82,80 @@ int main() {
     unsigned int width, height, dummy_border, dummy_depth;
     XGetGeometry(display, color_pixmap, &dummy_win, &dummy_x, &dummy_y, &width, &height, &dummy_border, &dummy_depth);
 
+    XVisualInfo vinfo;
+    bool has_argb = XMatchVisualInfo(display, screen, 32, TrueColor, &vinfo) != 0;
+    if (!has_argb) {
+        XMatchVisualInfo(display, screen, DefaultDepth(display, screen), TrueColor, &vinfo);
+    }
+
     int screen_w = DisplayWidth(display, screen);
     int screen_h = DisplayHeight(display, screen);
-    int x = ((screen_w - width) / 2) + cfg.offset_x;
-    int y = ((screen_h - height) / 2) + cfg.offset_y;
+    int x = ((screen_w - static_cast<int>(width)) / 2) + cfg.offset_x;
+    int y = ((screen_h - static_cast<int>(height)) / 2) + cfg.offset_y;
 
     XSetWindowAttributes attrs;
+    attrs.colormap = XCreateColormap(display, root, vinfo.visual, AllocNone);
+    attrs.background_pixel = 0;
+    attrs.border_pixel = 0;
     attrs.override_redirect = True;
 
     Window win = XCreateWindow(
         display, root, 
         x, y, width, height, 0, 
-        CopyFromParent, InputOutput, CopyFromParent, 
-        CWOverrideRedirect, &attrs
+        vinfo.depth, InputOutput, vinfo.visual, 
+        CWColormap | CWBackPixel | CWBorderPixel | CWOverrideRedirect, 
+        &attrs
     );
 
-    XSetWindowBackgroundPixmap(display, win, color_pixmap);
-    XShapeCombineMask(display, win, ShapeBounding, 0, 0, mask_pixmap, ShapeSet);
+    XClassHint* classHint = XAllocClassHint();
+    if (classHint) {
+        classHint->res_name = const_cast<char*>("crosshair_overlay");
+        classHint->res_class = const_cast<char*>("crosshair_overlay");
+        XSetClassHint(display, win, classHint);
+        XFree(classHint);
+    }
+
+    if (has_argb) {
+        XImage* color_img = XGetImage(display, color_pixmap, 0, 0, width, height, AllPlanes, ZPixmap);
+        XImage* mask_img = mask_pixmap ? XGetImage(display, mask_pixmap, 0, 0, width, height, AllPlanes, ZPixmap) : nullptr;
+
+        std::vector<uint32_t> argb_buffer(width * height, 0x00000000);
+        for (unsigned int py = 0; py < height; ++py) {
+            for (unsigned int px = 0; px < width; ++px) {
+                bool opaque = true;
+                if (mask_img) {
+                    opaque = (XGetPixel(mask_img, px, py) != 0);
+                }
+                if (opaque && color_img) {
+                    uint32_t rgb = static_cast<uint32_t>(XGetPixel(color_img, px, py)) & 0x00FFFFFF;
+                    argb_buffer[py * width + px] = 0xFF000000u | rgb;
+                }
+            }
+        }
+
+        if (color_img) XDestroyImage(color_img);
+        if (mask_img) XDestroyImage(mask_img);
+
+        Pixmap argb_pixmap = XCreatePixmap(display, win, width, height, 32);
+        GC gc = XCreateGC(display, argb_pixmap, 0, nullptr);
+
+        char* img_data = static_cast<char*>(std::malloc(width * height * 4));
+        std::memcpy(img_data, argb_buffer.data(), width * height * 4);
+
+        XImage* argb_img = XCreateImage(display, vinfo.visual, 32, ZPixmap, 0, img_data, width, height, 32, 0);
+        XPutImage(display, argb_pixmap, gc, argb_img, 0, 0, 0, 0, width, height);
+
+        XSetWindowBackgroundPixmap(display, win, argb_pixmap);
+
+        XDestroyImage(argb_img);
+        XFreeGC(display, gc);
+        XFreePixmap(display, argb_pixmap);
+    } else {
+        XSetWindowBackgroundPixmap(display, win, color_pixmap);
+        if (mask_pixmap) {
+            XShapeCombineMask(display, win, ShapeBounding, 0, 0, mask_pixmap, ShapeSet);
+        }
+    }
 
     Region input_region = XCreateRegion();
     XShapeCombineRegion(display, win, ShapeInput, 0, 0, input_region, ShapeSet);
@@ -136,7 +196,7 @@ int main() {
     XFlush(display);
 
     XFreePixmap(display, color_pixmap);
-    XFreePixmap(display, mask_pixmap);
+    if (mask_pixmap) XFreePixmap(display, mask_pixmap);
 
     XEvent ev;
     bool is_visible = true;
