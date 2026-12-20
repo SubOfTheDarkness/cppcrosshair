@@ -714,7 +714,7 @@ Without an argument, show the current language setting.</translation>
         <translation>Qt could not load the crosshair image: %1</translation>
     </message>
     <message id="wayland.buffer_scaling">
-        <source>The compositor does not support buffer scaling; high-DPI output may be rendered at the wrong size.</source>
+        <source>The compositor does not support buffer scaling; using 1:1 output coordinates.</source>
         <translation>The compositor does not support buffer scaling; high-DPI output may be rendered at the wrong size.</translation>
     </message>
     <message id="wayland.create_surface">
