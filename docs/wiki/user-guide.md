@@ -1,144 +1,95 @@
-# CLI and user guide
+# User guide
 
-## First run
+This guide covers the normal workflow after CppCrosshair has been installed. For build instructions, see [Installation and building](installation.md).
 
-1. Start the editor with `cppcrosshair editor start`.
-2. Draw or import the crosshair and save it.
-3. Start the overlay with `cppcrosshair overlay start`.
-4. Bind a compositor shortcut to `cppcrosshair overlay toggle`.
+## First launch
 
-The overlay starts when first requested. It is not necessary to start a separate
-daemon manually. The overlay reads its image and offsets at startup; after
-saving changes in an already open editor, reload them with
-`cppcrosshair overlay restart`.
+1. Open the editor:
+
+   ```sh
+   cppcrosshair editor start
+   ```
+
+2. Draw a crosshair or import an existing XPM image.
+3. Adjust its appearance and center offsets, then save it.
+4. Start the overlay:
+
+   ```sh
+   cppcrosshair overlay start
+   ```
+
+5. To show or hide it later, use:
+
+   ```sh
+   cppcrosshair overlay toggle
+   ```
+
+The editor and overlay are started on demand. You do not need to launch a separate daemon.
+
+## Editing a crosshair
+
+The editor is the graphical interface for creating and adjusting the crosshair. The default image is stored as {tick}crosshair.xpm{tick} in the user configuration directory.
+
+You can also configure an existing XPM file through {tick}xpm_path{tick}. The image path and center offsets are stored in {tick}config.ini{tick}; see [Configuration](configuration.md) for the file format and locations.
+
+The overlay reads the image and offsets when its process starts. After saving edits while the overlay is already running, apply them by restarting the overlay:
+
+```sh
+cppcrosshair overlay restart
+```
+
+## Editor controls
+
+| Command | Action |
+| --- | --- |
+| {tick}cppcrosshair editor start{tick} | Start the editor or raise its existing window. |
+| {tick}cppcrosshair editor stop{tick} | Stop the editor. |
+| {tick}cppcrosshair editor restart{tick} | Restart the editor process. |
+| {tick}cppcrosshair editor status{tick} | Show whether the editor is running. |
+| {tick}cppcrosshair editor switch{tick} | Start the editor if stopped; otherwise stop it. |
+| {tick}cppcrosshair editor log{tick} | Print the current editor log. |
+
+## Overlay controls
+
+| Command | Action |
+| --- | --- |
+| {tick}cppcrosshair overlay start{tick} | Start the overlay. |
+| {tick}cppcrosshair overlay stop{tick} | Stop the overlay process. |
+| {tick}cppcrosshair overlay restart{tick} | Restart the overlay process. |
+| {tick}cppcrosshair overlay status{tick} | Show status and the active backend. |
+| {tick}cppcrosshair overlay show{tick} | Show the overlay, starting it if needed. |
+| {tick}cppcrosshair overlay hide{tick} | Hide it without stopping the process. |
+| {tick}cppcrosshair overlay toggle{tick} | Toggle visibility; start visibly if stopped. |
+| {tick}cppcrosshair overlay switch{tick} | Stop a running overlay or start a stopped one. |
+| {tick}cppcrosshair overlay log{tick} | Print the current overlay log. |
+
+The distinction is important: {tick}overlay toggle{tick} changes visibility, while {tick}overlay switch{tick} starts or stops the process.
+
+To select a backend, append {tick}--backend auto{tick}, {tick}--backend wayland{tick} or {tick}--backend x11{tick} to {tick}start{tick}, {tick}restart{tick}, {tick}show{tick} or {tick}toggle{tick}. See [Overlay backends](overlay-backends.md).
+
+## Language
+
+Show or change the interface language:
+
+```sh
+cppcrosshair language
+cppcrosshair language system
+cppcrosshair language en
+cppcrosshair language ru
+```
+
+The editor also has a language selector in its Settings tab. Changes are saved and sent to already running editor and overlay processes. The {tick}system{tick} setting uses Russian for Russian system locales and English otherwise. See [Configuration](configuration.md) for details.
 
 ## Help
 
-The global help lists the top-level commands:
+The CLI provides focused help for each command group:
 
 ```sh
 cppcrosshair --help
-cppcrosshair help
-```
-
-Each component has its own focused help:
-
-```sh
 cppcrosshair editor --help
-cppcrosshair editor help
-
 cppcrosshair overlay --help
-cppcrosshair overlay help
-```
-
-Help for log options is available separately:
-
-```sh
 cppcrosshair editor log --help
 cppcrosshair overlay log --help
 ```
 
-Invalid commands print the specific error and point to the relevant help
-command; they do not dump help automatically.
-
-## Commands
-
-```sh
-cppcrosshair version
-cppcrosshair status
-
-cppcrosshair editor start
-cppcrosshair editor stop
-cppcrosshair editor restart
-cppcrosshair editor status
-cppcrosshair editor switch
-cppcrosshair editor log
-cppcrosshair editor log --follow
-
-cppcrosshair overlay start
-cppcrosshair overlay start --backend wayland
-cppcrosshair overlay start --backend x11
-cppcrosshair overlay stop
-cppcrosshair overlay restart
-cppcrosshair overlay restart --backend wayland
-cppcrosshair overlay restart --backend x11
-cppcrosshair overlay status
-cppcrosshair overlay show
-cppcrosshair overlay hide
-cppcrosshair overlay toggle
-cppcrosshair overlay switch
-cppcrosshair overlay log
-cppcrosshair overlay log -f
-```
-
-`editor start` also raises the existing editor window when it is already
-running. `overlay toggle` starts the overlay visibly when it is not running;
-otherwise it switches its visibility. The switch command starts a stopped
-component or stops a running one. For the overlay, it stops the process rather
-than merely hiding the overlay.
-
-## Language
-
-Show the current language setting or change it:
-
-```sh
-cppcrosshair language
-cppcrosshair language ru
-cppcrosshair language en
-cppcrosshair language system
-```
-
-The editor also has a language selector in its Settings tab. The choice is
-saved in `config.ini` as `language = system|en|ru`. The `system` option uses
-Russian on Russian system locales and English otherwise. Changes are sent to
-already running editor and overlay processes.
-
-Qt Linguist ID-based catalogs are stored in `translations/`. The command
-reference is installed as `man cppcrosshair`; the Russian translation is
-installed in the Russian man-page locale.
-
-## Choosing the rendering backend
-
-The default is `auto`: prefer native Wayland (`wlr-layer-shell`) in a Wayland
-session, then fall back to X11/XWayland when available.
-
-Force a backend when starting:
-
-```sh
-cppcrosshair overlay start --backend wayland
-cppcrosshair overlay start --backend x11
-```
-
-To switch an already running overlay, use `restart`:
-
-```sh
-cppcrosshair overlay restart --backend wayland
-cppcrosshair overlay restart --backend x11
-```
-
-The `--backend` option also accepts `auto`. An explicitly requested backend
-does not fall back silently: Wayland requires `WAYLAND_DISPLAY` and a usable
-`wlr-layer-shell` protocol; X11 requires `DISPLAY`. The active backend is
-shown by `cppcrosshair overlay status`.
-
-The option may also be used with `show` and `toggle` when those commands
-need to start the overlay. If the overlay is already running with a different
-explicit backend, the manager asks you to use `restart` instead of silently
-switching it.
-
-## Logs
-
-Each component has one log file:
-
-- `$XDG_STATE_HOME/cppcrosshair/editor.log`
-- `$XDG_STATE_HOME/cppcrosshair/overlay.log`
-
-If `XDG_STATE_HOME` is unset, logs are stored in
-`~/.local/state/cppcrosshair/`.
-
-Use `cppcrosshair editor log` or `cppcrosshair overlay log` to print the
-current log. Add `--follow` (or `-f`) to show the last 10 lines and continue
-printing new entries until Ctrl+C.
-
-Every time a component is started as a new process, its log file is recreated
-from scratch. There is no log rotation or previous-run archive.
+For shortcuts and desktop autostart, see [Compositor integration](compositor-integration.md). For status and log-based diagnosis, see [Troubleshooting](troubleshooting.md).
