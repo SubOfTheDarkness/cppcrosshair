@@ -1,8 +1,14 @@
-• docker        — Контейнеризация для изолированной сборки и проверки пакета.
-• docker-buildx — BuildKit для сборки образов.
+• docker — изолированная сборка релизных артефактов из dev-tools/.
 
-Команды установки на Arch:
-$ sudo pacman -S --needed docker docker-buildx
+Установка на Arch:
+$ sudo pacman -S --needed docker
 $ sudo systemctl enable --now docker
 
-Для запуска Docker без sudo добавь пользователя в группу docker и перезайди в сессию.
+Для сборки релизов запускай из корня репозитория:
+$ bash dev-tools/build-release.sh
+
+Скрипт сам создаёт Debian 12 image, собирает приложение и формирует DEB,
+RPM, Arch package и AppImage. Docker Buildx отдельно не требуется.
+
+Для сборки с одним backend'ом используй обычный CMake напрямую — release
+Docker намеренно собирает оба backend'а.
