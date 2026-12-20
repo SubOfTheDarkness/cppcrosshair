@@ -8,6 +8,9 @@ description: "Pixel-art crosshair editor and transparent, click-through overlay"
 vendor: "SubOfTheDarkness"
 homepage: "https://github.com/SubOfTheDarkness/cppcrosshair-qt"
 license: "GPL-3.0-or-later"
+conflicts:
+  - cppcrosshair-toolkit
+  - cppcrosshair-toolkit-git
 
 contents:
   - src: build/release-stage/usr/bin/cppcrosshair

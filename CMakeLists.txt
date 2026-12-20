@@ -178,6 +178,8 @@ set(CPACK_PACKAGE_VENDOR "SubOfTheDarkness")
 set(CPACK_GENERATOR "DEB")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_APP_PACKAGE_NAME "cppcrosshair")
+set(CPACK_DEBIAN_PACKAGE_CONFLICTS
+    "cppcrosshair-toolkit, cppcrosshair-toolkit-git")
 
 set(CPP_CROSSHAIR_DEB_DEPENDS
     "libc6"

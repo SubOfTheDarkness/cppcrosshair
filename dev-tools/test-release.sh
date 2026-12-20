@@ -22,6 +22,9 @@ echo "Checking DEB metadata..."
 test "$(dpkg-deb -f "$DEB_FILE" Package)" = "cppcrosshair"
 test "$(dpkg-deb -f "$DEB_FILE" Version)" = "$VERSION-$PACKAGE_RELEASE"
 test "$(dpkg-deb -f "$DEB_FILE" Architecture)" = "amd64"
+DEB_CONFLICTS="$(dpkg-deb -f "$DEB_FILE" Conflicts)"
+grep -Fq "cppcrosshair-toolkit" <<< "$DEB_CONFLICTS"
+grep -Fq "cppcrosshair-toolkit-git" <<< "$DEB_CONFLICTS"
 dpkg-deb -f "$DEB_FILE" Depends
 
 echo "Checking RPM metadata..."
@@ -29,12 +32,18 @@ rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "$RPM_FILE"
 test "$(rpm -qp --qf '%{NAME}' "$RPM_FILE")" = "cppcrosshair"
 test "$(rpm -qp --qf '%{VERSION}' "$RPM_FILE")" = "$VERSION"
 test "$(rpm -qp --qf '%{RELEASE}' "$RPM_FILE")" = "$PACKAGE_RELEASE"
+RPM_CONFLICTS="$(rpm -qp --qf '%{CONFLICTS}' "$RPM_FILE")"
+grep -Fq "cppcrosshair-toolkit" <<< "$RPM_CONFLICTS"
+grep -Fq "cppcrosshair-toolkit-git" <<< "$RPM_CONFLICTS"
 
 echo "Checking Arch package contents..."
 tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/bin/cppcrosshair$'
 tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/libexec/cppcrosshair/cppcrosshair-overlay$'
 tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgname = cppcrosshair"
 tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgver = $VERSION-$PACKAGE_RELEASE"
+ARCH_INFO="$(tar --zstd -xOf "$ARCH_FILE" .PKGINFO)"
+grep -Fq "conflict = cppcrosshair-toolkit" <<< "$ARCH_INFO"
+grep -Fq "conflict = cppcrosshair-toolkit-git" <<< "$ARCH_INFO"
 
 echo "Checking AppImage contents and bundled CLI..."
 APPIMAGE_TMP="$(mktemp -d)"

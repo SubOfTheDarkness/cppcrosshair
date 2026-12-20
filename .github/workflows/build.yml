@@ -80,6 +80,9 @@ jobs:
           test "$(dpkg-deb -f "$deb" Architecture)" = "amd64"
           depends="$(dpkg-deb -f "$deb" Depends)"
           echo "Package dependencies: $depends"
+          conflicts="$(dpkg-deb -f "$deb" Conflicts)"
+          [[ "$conflicts" == *"cppcrosshair-toolkit"* ]]
+          [[ "$conflicts" == *"cppcrosshair-toolkit-git"* ]]
 
           if [[ "${{ matrix.x11 }}" == "ON" ]]; then
             [[ "$depends" == *"libx11-6"* ]]
