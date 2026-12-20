@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.18)
 project(CppCrosshair VERSION 2.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -9,6 +9,7 @@ include(GNUInstallDirs)
 include(CTest)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Threads REQUIRED)
 find_package(X11 REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
@@ -89,7 +90,7 @@ target_include_directories(cppcrosshair-editor PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
 )
-target_link_libraries(cppcrosshair-editor PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+target_link_libraries(cppcrosshair-editor PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Threads::Threads)
 # The editor uses a Qt Designer .ui form and Q_OBJECT classes.
 set_target_properties(cppcrosshair-editor PROPERTIES
     AUTOMOC ON
