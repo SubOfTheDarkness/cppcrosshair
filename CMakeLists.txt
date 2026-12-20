@@ -90,6 +90,11 @@ target_include_directories(cppcrosshair-editor PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
 )
 target_link_libraries(cppcrosshair-editor PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+# The editor uses a Qt Designer .ui form and Q_OBJECT classes.
+set_target_properties(cppcrosshair-editor PROPERTIES
+    AUTOMOC ON
+    AUTOUIC ON
+)
 target_compile_options(cppcrosshair-editor PRIVATE -Wall -Wextra -Wpedantic)
 
 install(TARGETS cppcrosshair RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT app)
