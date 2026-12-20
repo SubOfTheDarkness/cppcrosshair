@@ -6,7 +6,7 @@ CppCrosshair is a Linux pixel-art crosshair editor and transparent, click-throug
 
 Build dependencies:
 
-- CMake 3.16 or newer
+- CMake 3.18 or newer
 - C and C++17 compilers
 - Qt 6 Core, Gui and Widgets
 - X11, Xext and Xpm development files
@@ -20,8 +20,13 @@ cmake --build build
 sudo cmake --install build
 ```
 
-On Arch Linux, install `qt6-base`, `libx11`, `libxext`, `libxpm` and
-`wayland`. The build also needs `cmake` and `pkgconf`.
+On Arch Linux, install the build and runtime dependencies with:
+
+```sh
+sudo pacman -S --needed base-devel cmake pkgconf qt6-base libx11 libxext libxpm wayland
+```
+
+The vendored protocol XML files mean that `wayland-protocols` is not required.
 
 ## Run
 
