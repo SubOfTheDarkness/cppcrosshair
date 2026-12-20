@@ -23,6 +23,13 @@ The latest published release is `v1.0.0` (August 2026), published under the hist
 
 ## Build and installation
 
+Clone the source repository and enter its directory before following the steps below:
+
+```sh
+git clone --branch develop https://github.com/SubOfTheDarkness/cppcrosshair-qt.git
+cd cppcrosshair-qt
+```
+
 ### 1. Install dependencies
 
 The commands below install the compiler, CMake, Qt 6 development tools and dependencies for **both** overlay backends.
