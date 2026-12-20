@@ -1,5 +1,7 @@
 #include "editor-window.h"
 #include "ipc.hpp"
+#include "config.hpp"
+#include "i18n.hpp"
 
 #ifndef CPP_CROSSHAIR_VERSION
 #define CPP_CROSSHAIR_VERSION "2.0.0"
@@ -24,6 +26,7 @@ int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     QApplication::setApplicationName("CppCrosshair Editor");
     QApplication::setApplicationVersion(CPP_CROSSHAIR_VERSION);
+    cppcrosshair::i18n::installTranslations(app, cppcrosshair::loadConfig().language);
 
     cppcrosshair::ipc::InstanceLock instanceLock;
     if (!instanceLock.acquire(Service::Editor)) {
@@ -38,9 +41,6 @@ int main(int argc, char* argv[]) {
     }
 
     EditorWindow window;
-    window.setWindowTitle(
-        QString("%1 (32x32) - v%2")
-            .arg(QApplication::applicationName(), QApplication::applicationVersion()));
     window.show();
 
     std::atomic_bool serverRunning {true};
@@ -63,6 +63,14 @@ int main(int argc, char* argv[]) {
                             window.activateWindow();
                         }, Qt::QueuedConnection);
                         return "OK activated";
+                    }
+
+                    if (command == "RELOAD_LANGUAGE") {
+                        QMetaObject::invokeMethod(&app, [&app]() {
+                            cppcrosshair::i18n::installTranslations(
+                                app, cppcrosshair::loadConfig().language);
+                        }, Qt::QueuedConnection);
+                        return "OK language reload queued";
                     }
 
                     if (command == "STOP") {
