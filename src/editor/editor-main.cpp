@@ -18,7 +18,7 @@ int main(int argc, char* argv[]) {
 
     QApplication app(argc, argv);
     QApplication::setApplicationName("CppCrosshair Editor");
-    QApplication::setApplicationVersion(CPPCROSSHAIR_VERSION);
+    QApplication::setApplicationVersion(CPP_CROSSHAIR_VERSION);
 
     cppcrosshair::ipc::InstanceLock instanceLock;
     if (!instanceLock.acquire(Service::Editor)) {
