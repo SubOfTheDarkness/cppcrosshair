@@ -2,14 +2,14 @@
 #include "ipc.hpp"
 #include "config.hpp"
 #include "i18n.hpp"
+#include "windows/dpi-awareness.hpp"
 
 #include <QCoreApplication>
 
 #include <cstdlib>
 #include <iostream>
-#include <signal.h>
+#include <csignal>
 #include <string>
-#include <unistd.h>
 
 #ifndef CPP_CROSSHAIR_HAS_X11
 #define CPP_CROSSHAIR_HAS_X11 0
@@ -17,6 +17,10 @@
 
 #ifndef CPP_CROSSHAIR_HAS_WAYLAND
 #define CPP_CROSSHAIR_HAS_WAYLAND 0
+#endif
+
+#ifndef CPP_CROSSHAIR_HAS_WINDOWS
+#define CPP_CROSSHAIR_HAS_WINDOWS 0
 #endif
 
 volatile std::sig_atomic_t cppcrosshairOverlayRunning = 1;
@@ -27,19 +31,21 @@ void handleSignal(int) {
 }
 
 bool validBackend(const std::string& backend) {
-    return backend == "auto" || backend == "wayland" || backend == "x11";
+    return backend == "auto" || backend == "wayland" ||
+           backend == "x11" || backend == "win32";
 }
 
 void printUsage() {
     std::cerr << cppcrosshair::i18n::text("overlay.usage") << "\n";
 }
 
-#if !CPP_CROSSHAIR_HAS_X11 || !CPP_CROSSHAIR_HAS_WAYLAND
+#if !CPP_CROSSHAIR_HAS_X11 || !CPP_CROSSHAIR_HAS_WAYLAND || !CPP_CROSSHAIR_HAS_WINDOWS
 int backendNotBuilt(const char* backend) {
+    const std::string name(backend);
+    const std::string environment =
+        name == "wayland" ? "WAYLAND" : name == "win32" ? "WIN32" : "X11";
     std::cerr << cppcrosshair::i18n::format(
-        "overlay.backend_not_built", std::string(backend),
-        std::string(backend) == "wayland" ? std::string("WAYLAND") : std::string("X11"))
-        << "\n";
+        "overlay.backend_not_built", name, environment) << "\n";
     return 1;
 }
 #endif
@@ -48,6 +54,7 @@ int backendNotBuilt(const char* backend) {
 int main(int argc, char* argv[]) {
     using cppcrosshair::ipc::Service;
 
+    cppcrosshair::platform::windows::enablePerMonitorDpiAwareness();
     QCoreApplication application(argc, argv);
     cppcrosshair::i18n::installTranslations(
         application, cppcrosshair::loadConfig().language);
@@ -83,17 +90,25 @@ int main(int argc, char* argv[]) {
         return backendNotBuilt("x11");
     }
 #endif
+#if !CPP_CROSSHAIR_HAS_WINDOWS
+    if (backend == "win32") {
+        return backendNotBuilt("win32");
+    }
+#endif
 
     cppcrosshair::ipc::InstanceLock instanceLock;
     if (!instanceLock.acquire(Service::Overlay)) {
         return 0;
     }
 
-    struct sigaction action {};
-    action.sa_handler = handleSignal;
-    sigemptyset(&action.sa_mask);
-    sigaction(SIGTERM, &action, nullptr);
-    sigaction(SIGINT, &action, nullptr);
+    std::signal(SIGTERM, handleSignal);
+    std::signal(SIGINT, handleSignal);
+
+#if CPP_CROSSHAIR_HAS_WINDOWS
+    if (backend == "win32" || backend == "auto") {
+        return runWin32Overlay();
+    }
+#endif
 
     const char* waylandDisplay = std::getenv("WAYLAND_DISPLAY");
     const char* xDisplay = std::getenv("DISPLAY");

@@ -2,6 +2,7 @@
 #include "ipc.hpp"
 #include "config.hpp"
 #include "i18n.hpp"
+#include "windows/dpi-awareness.hpp"
 
 #ifndef CPP_CROSSHAIR_VERSION
 #define CPP_CROSSHAIR_VERSION "2.0.0"
@@ -14,6 +15,8 @@
 
 int main(int argc, char* argv[]) {
     using cppcrosshair::ipc::Service;
+
+    cppcrosshair::platform::windows::enablePerMonitorDpiAwareness();
 
     QApplication app(argc, argv);
     QApplication::setApplicationName("CppCrosshair Editor");

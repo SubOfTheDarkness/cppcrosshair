@@ -34,6 +34,10 @@
 #define CPP_CROSSHAIR_HAS_WAYLAND 0
 #endif
 
+#ifndef CPP_CROSSHAIR_HAS_WINDOWS
+#define CPP_CROSSHAIR_HAS_WINDOWS 0
+#endif
+
 namespace {
 
 using cppcrosshair::ipc::Service;
@@ -49,6 +53,9 @@ bool backendBuilt(const std::string& backend) {
     if (backend == "wayland") {
         return CPP_CROSSHAIR_HAS_WAYLAND != 0;
     }
+    if (backend == "win32") {
+        return CPP_CROSSHAIR_HAS_WINDOWS != 0;
+    }
     return backend == "auto";
 }
 
@@ -59,6 +66,9 @@ void printCompiledBackends(std::ostream& output) {
 #endif
 #if CPP_CROSSHAIR_HAS_WAYLAND
     output << " Wayland";
+#endif
+#if CPP_CROSSHAIR_HAS_WINDOWS
+    output << " Win32";
 #endif
     output << "\n";
 }
@@ -639,7 +649,8 @@ int handleOverlay(int argc, char* argv[]) {
             return 2;
         }
 
-        if (value != "auto" && value != "wayland" && value != "x11") {
+        if (value != "auto" && value != "wayland" &&
+            value != "x11" && value != "win32") {
             std::cerr << cppcrosshair::i18n::format(
                 "cli.error.backend_invalid", value) << "\n"
                       << cppcrosshair::i18n::format(
@@ -652,7 +663,8 @@ int handleOverlay(int argc, char* argv[]) {
     if (backendOptionSpecified && backend != "auto" && !backendBuilt(backend)) {
         std::cerr << cppcrosshair::i18n::format(
             "cli.error.backend_not_built", backend,
-            backend == "wayland" ? std::string("WAYLAND") : std::string("X11")) << "\n";
+            backend == "wayland" ? std::string("WAYLAND") :
+                backend == "win32" ? std::string("WIN32") : std::string("X11")) << "\n";
         return 1;
     }
 
