@@ -3,15 +3,35 @@ name: Linux build
 on:
   push:
     branches: [develop]
+    tags: ["v*"]
   pull_request:
     branches: [develop]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build (${matrix.name})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: both-backends
+            x11: ON
+            wayland: ON
+            missing_backend: none
+          - name: x11-only
+            x11: ON
+            wayland: OFF
+            missing_backend: wayland
+          - name: wayland-only
+            x11: OFF
+            wayland: ON
+            missing_backend: x11
+
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -21,50 +41,134 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
             build-essential cmake pkg-config qt6-base-dev \
-            libx11-dev libxext-dev libxpm-dev \
+            libx11-dev libxext-dev libxpm-dev libxrender-dev \
             libwayland-dev libwayland-bin
 
-      - name: Validate helper scripts
+      - name: Validate maintainer scripts
         run: bash -n dev-tools/*.sh
 
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+      - name: Verify that disabling both backends is rejected
+        run: |
+          if cmake -S . -B build-no-backends \
+              -DCPPCROSSHAIR_ENABLE_X11=OFF \
+              -DCPPCROSSHAIR_ENABLE_WAYLAND=OFF \
+              > build-no-backends.log 2>&1; then
+            echo "CMake unexpectedly accepted a build with no overlay backend."
+            exit 1
+          fi
+          grep -F "At least one overlay backend must be enabled." build-no-backends.log
+
+      - name: Configure selected backend combination
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCPPCROSSHAIR_ENABLE_X11=${matrix.x11} \
+            -DCPPCROSSHAIR_ENABLE_WAYLAND=${matrix.wayland}
 
       - name: Build all components
         run: cmake --build build --parallel 2
 
-      - name: Build Debian package
+      - name: Build and inspect Debian package
         run: |
           cmake --build build --target package
           deb="$(find build -maxdepth 1 -type f -name '*.deb' -print -quit)"
           test -n "$deb"
-          dpkg-deb -f "$deb" Package Version Architecture Depends
+          version="$(tr -d '[:space:]' < VERSION)"
           test "$(dpkg-deb -f "$deb" Package)" = "cppcrosshair"
+          test "$(dpkg-deb -f "$deb" Version)" = "$version"
+          test "$(dpkg-deb -f "$deb" Architecture)" = "amd64"
+          depends="$(dpkg-deb -f "$deb" Depends)"
+          echo "Package dependencies: $depends"
+
+          if [[ "${matrix.x11}" == "ON" ]]; then
+            [[ "$depends" == *"libx11-6"* ]]
+            [[ "$depends" == *"libxrender1"* ]]
+          else
+            [[ "$depends" != *"libx11-6"* ]]
+            [[ "$depends" != *"libxrender1"* ]]
+          fi
+
+          if [[ "${matrix.wayland}" == "ON" ]]; then
+            [[ "$depends" == *"libwayland-client0"* ]]
+          else
+            [[ "$depends" != *"libwayland-client0"* ]]
+          fi
 
       - name: Stage installation
         run: |
           stage="$RUNNER_TEMP/cppcrosshair-stage"
           DESTDIR="$stage" cmake --install build --component app
           test -x "$stage/usr/bin/cppcrosshair"
-          test -x "$(find "$stage/usr" -type f -name cppcrosshair-overlay -print -quit)"
-          test -x "$(find "$stage/usr" -type f -name cppcrosshair-editor -print -quit)"
+          test -x "$stage/usr/libexec/cppcrosshair/cppcrosshair-overlay"
+          test -x "$stage/usr/libexec/cppcrosshair/cppcrosshair-editor"
           test -f "$stage/usr/share/licenses/cppcrosshair/LICENSE"
 
-      - name: CLI smoke test
+      - name: Test CLI and compiled backend reporting
+        env:
+          MATRIX_X11: ${matrix.x11}
+          MATRIX_WAYLAND: ${matrix.wayland}
+          MISSING_BACKEND: ${matrix.missing_backend}
         run: |
-          stage="$RUNNER_TEMP/cppcrosshair-stage"
-          "$stage/usr/bin/cppcrosshair" --version
-          "$stage/usr/bin/cppcrosshair" help
+          manager="$RUNNER_TEMP/cppcrosshair-stage/usr/bin/cppcrosshair"
+          overlay="$RUNNER_TEMP/cppcrosshair-stage/usr/libexec/cppcrosshair/cppcrosshair-overlay"
+          version="$(tr -d '[:space:]' < VERSION)"
+
+          test "$("$manager" --version)" = "CppCrosshair $version"
+          help="$("$manager" help)"
+          grep -F "Compiled overlay backends:" <<< "$help"
+
+          if [[ "$MATRIX_X11" == "ON" ]]; then
+            grep -F "X11" <<< "$help"
+          else
+            ! grep -F "X11" <<< "$help"
+          fi
+
+          if [[ "$MATRIX_WAYLAND" == "ON" ]]; then
+            grep -F "Wayland" <<< "$help"
+          else
+            ! grep -F "Wayland" <<< "$help"
+          fi
+
           set +e
-          "$stage/usr/bin/cppcrosshair" overlay start --backend invalid
-          result=$?
+          "$manager" overlay start --backend invalid
+          invalid_status=$?
           set -e
-          test "$result" -eq 2
-          state="$RUNNER_TEMP/cppcrosshair-state"
-          mkdir -p "$state"
-          set +e
-          XDG_STATE_HOME="$state" env -u WAYLAND_DISPLAY -u DISPLAY "$stage/usr/bin/cppcrosshair" overlay start --backend wayland
-          result=$?
-          set -e
-          test "$result" -eq 1
-          grep -q "Wayland backend was requested, but WAYLAND_DISPLAY is not set." "$state/cppcrosshair/overlay.log"
+          test "$invalid_status" -eq 2
+
+          if [[ "$MISSING_BACKEND" != "none" ]]; then
+            set +e
+            cli_output="$("$manager" overlay start --backend "$MISSING_BACKEND" 2>&1)"
+            cli_status=$?
+            overlay_output="$("$overlay" --backend "$MISSING_BACKEND" 2>&1)"
+            overlay_status=$?
+            set -e
+
+            test "$cli_status" -eq 1
+            test "$overlay_status" -eq 1
+            grep -F "The $MISSING_BACKEND backend was not built into this package." <<< "$cli_output"
+            grep -F "The $MISSING_BACKEND backend was not built into this package." <<< "$overlay_output"
+          fi
+
+  release-packages:
+    name: Release package smoke test
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build DEB, RPM, Arch and AppImage in Debian 12 Docker
+        env:
+          CPPCROSSHAIR_SKIP_TAG_CHECK: ${github.event_name == 'workflow_dispatch' && '1' || '0'}
+          CPPCROSSHAIR_PACKAGE_RELEASE: "1"
+        run: bash dev-tools/build-release.sh
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cppcrosshair-release-${github.ref_name}
+          path: dist/release-v*/**
+          if-no-files-found: error
+          retention-days: 14
