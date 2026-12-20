@@ -54,13 +54,19 @@ inline QString runtimeDirectory() {
         return {};
     }
 
+    QFileInfo directoryInfo(directory);
+    if (!directoryInfo.isDir() || directoryInfo.isSymLink() ||
+        directoryInfo.ownerId() != expectedOwner) {
+        return {};
+    }
+
     const QFileDevice::Permissions ownerOnly =
         QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner;
     if (!QFile::setPermissions(directory, ownerOnly)) {
         return {};
     }
 
-    const QFileInfo directoryInfo(directory);
+    directoryInfo.refresh();
     if (!directoryInfo.isDir() || directoryInfo.isSymLink() ||
         directoryInfo.ownerId() != expectedOwner) {
         return {};

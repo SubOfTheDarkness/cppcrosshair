@@ -9,6 +9,13 @@
 #include <QProcess>
 #include <QStringList>
 
+#ifdef Q_OS_WIN
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 namespace cppcrosshair {
 
 #ifndef CPP_CROSSHAIR_LIBEXECDIR_REL
@@ -69,8 +76,14 @@ public:
         process.setStandardInputFile(QProcess::nullDevice());
         process.setProcessChannelMode(QProcess::MergedChannels);
         process.setStandardOutputFile(logPath, QIODevice::Truncate);
+#ifdef Q_OS_WIN
+        process.setCreateProcessArgumentsModifier(
+            [](QProcess::CreateProcessArguments* arguments) {
+                arguments->flags |= CREATE_NO_WINDOW;
+            });
+#endif
 
-        if (service == ipc::Service::Overlay && !backend.isEmpty()) {
+        if (service == ipc::Service::Overlay && !backend.isEmpty())
             process.setArguments({QStringLiteral("--backend"), backend});
         }
 

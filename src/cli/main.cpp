@@ -330,7 +330,6 @@ int followLog(Service service) {
     qint64 offset = 0;
     bool attachedBefore = false;
     bool reopenRequested = false;
-    bool contentChanged = false;
     bool watchingFile = false;
 
     const auto attachCurrentLog = [&]() -> bool {
@@ -374,9 +373,9 @@ int followLog(Service service) {
 
     QObject::connect(&watcher, &QFileSystemWatcher::fileChanged,
                      &watcher, [&](const QString&) {
-        if (watcher.files().contains(path)) {
-            contentChanged = true;
-        } else {
+        // QFileSystemWatcher drops a file watch after replacement/removal.
+        // Appends are detected by the short polling interval below.
+        if (!watcher.files().contains(path)) {
             reopenRequested = true;
         }
     });
@@ -405,8 +404,7 @@ int followLog(Service service) {
             attachCurrentLog();
         }
 
-        if (file.isOpen() && (contentChanged || true)) {
-            contentChanged = false;
+        if (file.isOpen()) {
             if (!printAppendedLogData(file, offset)) {
                 std::cerr << cppcrosshair::i18n::format(
                     "cli.log.read_failed", toUtf8(path)) << "\n";
