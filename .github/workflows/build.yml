@@ -200,6 +200,7 @@ jobs:
           ru_status="$("$manager" editor status 2>&1)"
           grep -F "Редактор: запущен" <<< "$ru_status"
           ! grep -F "cli." <<< "$ru_status"
+          ! grep -F "Translation catalogue has no working ID entries" <<< "$ru_status"
           ! grep -F "QString::arg" <<< "$ru_status"
 
           set +e
@@ -213,6 +214,7 @@ jobs:
           en_status="$("$manager" editor status 2>&1)"
           grep -F "Editor: running" <<< "$en_status"
           ! grep -F "cli." <<< "$en_status"
+          ! grep -F "Translation catalogue has no working ID entries" <<< "$en_status"
           ! grep -F "QString::arg" <<< "$en_status"
 
           set +e
