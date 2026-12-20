@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include "overlay-backend.hpp"
 #include "config.hpp"
 #include "ipc.hpp"
@@ -177,6 +176,8 @@ void outputMode(void* data, wl_output*, uint32_t flags,
 }
 
 void outputDone(void*, wl_output*) {}
+void outputName(void*, wl_output*, const char*) {}
+void outputDescription(void*, wl_output*, const char*) {}
 
 void outputScale(void* data, wl_output*, int32_t scale) {
     static_cast<OutputInfo*>(data)->scale = std::max(1, scale);
@@ -186,7 +187,9 @@ const wl_output_listener outputListener = {
     outputGeometry,
     outputMode,
     outputDone,
-    outputScale
+    outputScale,
+    outputName,
+    outputDescription
 };
 
 void registryGlobal(void* data, wl_registry* registry, uint32_t name,
