@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="${1:-$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")}"
 DIST_DIR="$ROOT_DIR/dist/release-v$VERSION"
+PACKAGE_RELEASE="${CPPCROSSHAIR_PACKAGE_RELEASE:-1}"
 
 DEB_FILE="$(find "$DIST_DIR" -maxdepth 1 -type f -name 'cppcrosshair_*.deb' -print -quit)"
 RPM_FILE="$(find "$DIST_DIR" -maxdepth 1 -type f -name 'cppcrosshair-*.rpm' -print -quit)"
@@ -19,7 +20,7 @@ done
 
 echo "Checking DEB metadata..."
 test "$(dpkg-deb -f "$DEB_FILE" Package)" = "cppcrosshair"
-test "$(dpkg-deb -f "$DEB_FILE" Version)" = "$VERSION"
+test "$(dpkg-deb -f "$DEB_FILE" Version)" = "$VERSION-$PACKAGE_RELEASE"
 test "$(dpkg-deb -f "$DEB_FILE" Architecture)" = "amd64"
 dpkg-deb -f "$DEB_FILE" Depends
 
@@ -27,11 +28,13 @@ echo "Checking RPM metadata..."
 rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "$RPM_FILE"
 test "$(rpm -qp --qf '%{NAME}' "$RPM_FILE")" = "cppcrosshair"
 test "$(rpm -qp --qf '%{VERSION}' "$RPM_FILE")" = "$VERSION"
+test "$(rpm -qp --qf '%{RELEASE}' "$RPM_FILE")" = "$PACKAGE_RELEASE"
 
 echo "Checking Arch package contents..."
 tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/bin/cppcrosshair$'
 tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/libexec/cppcrosshair/cppcrosshair-overlay$'
 tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgname = cppcrosshair"
+tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgver = $VERSION-$PACKAGE_RELEASE"
 
 echo "Checking AppImage contents and bundled CLI..."
 APPIMAGE_TMP="$(mktemp -d)"
