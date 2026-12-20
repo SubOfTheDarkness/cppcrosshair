@@ -106,6 +106,8 @@ install(FILES cppcrosshair.desktop
     DESTINATION "${CMAKE_INSTALL_DATADIR}/applications" COMPONENT app)
 install(FILES icon.png
     DESTINATION "${CMAKE_INSTALL_DATADIR}/pixmaps" RENAME cppcrosshair.png COMPONENT app)
+install(FILES LICENSE
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cppcrosshair" COMPONENT app)
 
 set(CPACK_PACKAGE_NAME "cppcrosshair")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
