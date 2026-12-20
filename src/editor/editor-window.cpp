@@ -23,6 +23,9 @@
 EditorWindow::EditorWindow(QWidget* parent)
     : QWidget(parent), ui(new Ui::overlay_editor_window) {
     ui->setupUi(this);
+    ui->sett_language_combo->setItemData(0, QStringLiteral("system"));
+    ui->sett_language_combo->setItemData(1, QStringLiteral("en"));
+    ui->sett_language_combo->setItemData(2, QStringLiteral("ru"));
     setWindowIcon(QIcon(QPixmap(app_icon_xpm)));
     ui->verticalLayout_2->setAlignment(ui->pixel_canvas, Qt::AlignCenter);
     ui->xoffset_spin->setRange(-2048, 2048);
