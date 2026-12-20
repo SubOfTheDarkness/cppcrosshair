@@ -1,9 +1,8 @@
-• docker        — Базовый движок контейнеризации.
-• docker-buildx — CLI-плагин для поддержки BuildKit и сборки образов из stdin.
-• xorg-xhost    — Утилита для проброса графических окон из контейнера на экран (xhost +local:docker).
+• docker        — Контейнеризация для изолированной сборки и проверки пакета.
+• docker-buildx — BuildKit для сборки образов.
 
-Команда установки на Arch:
-$ sudo pacman -S docker docker-buildx xorg-xhost
+Команды установки на Arch:
+$ sudo pacman -S --needed docker docker-buildx
 $ sudo systemctl enable --now docker
 
-И нужно быть в группе docker
+Для запуска Docker без sudo добавь пользователя в группу docker и перезайди в сессию.
