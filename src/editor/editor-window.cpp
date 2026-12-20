@@ -238,8 +238,9 @@ void EditorWindow::saveXpmFile() {
         out << "\",\n";
     }
     out << "};\n";
+    out.flush();
 
-    if (!file.commit()) {
+    if (out.status() != QTextStream::Ok || !file.commit()) {
         QMessageBox::critical(this, cppcrosshair::i18n::qt("editor.error.title"),
                               cppcrosshair::i18n::qt("editor.error.crosshair_file"));
         return;
