@@ -377,7 +377,19 @@ Without an argument, show the current language setting.</source>
         <source>The %1 did not stop within the timeout.</source>
         <translation>Компонент %1 не остановился за отведённое время.</translation>
     </message>
-    <message id="cli.status.running">
+<message id="cli.status.active">
+        <source>running</source>
+        <translation>запущен</translation>
+    </message>
+    <message id="cli.overlay.visible">
+        <source>Overlay is visible.</source>
+        <translation>Оверлей отображается.</translation>
+    </message>
+    <message id="cli.overlay.hidden">
+        <source>Overlay is hidden.</source>
+        <translation>Оверлей скрыт.</translation>
+    </message>
+        <message id="cli.status.running">
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
