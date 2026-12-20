@@ -118,6 +118,7 @@ set(CPACK_PACKAGE_VENDOR "SubOfTheDarkness")
 set(CPACK_GENERATOR "DEB")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
+set(CPACK_DEBIAN_APP_PACKAGE_NAME "cppcrosshair")
 set(CPACK_DEBIAN_PACKAGE_DEPENDS
     "libc6, libqt6widgets6 (>= 6.0), libqt6gui6 (>= 6.0), libx11-6, libxext6, libxpm4, libwayland-client0")
 set(CPACK_STRIP_FILES TRUE)
