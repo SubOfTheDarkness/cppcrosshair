@@ -1,53 +1,28 @@
 # User guide
 
-This guide covers the normal workflow after CppCrosshair has been installed. For build instructions, see [Installation and building](installation.md).
+This guide explains how to create a crosshair, run the overlay and bind a keyboard shortcut to it. For build and installation instructions, see [Installation and building](installation.md).
 
 ## First launch
 
-1. Open the editor:
-
-   ```sh
-   cppcrosshair editor start
-   ```
-
-2. Draw a crosshair or import an existing XPM image.
-3. Adjust its appearance and center offsets, then save it.
-4. Start the overlay:
-
-   ```sh
-   cppcrosshair overlay start
-   ```
-
-5. To show or hide it later, use:
-
-   ```sh
-   cppcrosshair overlay toggle
-   ```
-
-The editor and overlay are started on demand. You do not need to launch a separate daemon.
-
-## Editing a crosshair
-
-The editor is the graphical interface for creating and adjusting the crosshair. The default image is stored as `crosshair.xpm` in the user configuration directory.
-
-You can also configure an existing XPM file through `xpm_path`. The image path and center offsets are stored in `config.ini`; see [Configuration](configuration.md) for the file format and locations.
-
-The overlay reads the image and offsets when its process starts. After saving edits while the overlay is already running, apply them by restarting the overlay:
+Start the editor:
 
 ```sh
-cppcrosshair overlay restart
+cppcrosshair editor start
 ```
 
-## Editor controls
+The editor opens with a 32×32 pixel canvas. Choose a color from the palette, click or drag on the canvas to draw, and use the eraser to remove pixels. Adjust the X and Y offsets to move the crosshair relative to the center of the screen.
 
-| Command | Action |
-| --- | --- |
-| `cppcrosshair editor start` | Start the editor or raise its existing window. |
-| `cppcrosshair editor stop` | Stop the editor. |
-| `cppcrosshair editor restart` | Restart the editor process. |
-| `cppcrosshair editor status` | Show whether the editor is running. |
-| `cppcrosshair editor switch` | Start the editor if stopped; otherwise stop it. |
-| `cppcrosshair editor log` | Print the current editor log. |
+Press **Save** to write the crosshair image and settings. **Clear All** clears the canvas. **Cancel** reloads the last saved image and offsets.
+
+Start the overlay:
+
+```sh
+cppcrosshair overlay start
+```
+
+The crosshair appears at the center of the screen, adjusted by the saved offsets. Mouse input passes through the overlay to the application underneath it.
+
+The editor loads the XPM file configured by `xpm_path`. To use an existing image, set that path in `config.ini` before starting the editor. The editor expects a 32×32 XPM using the palette format supported by CppCrosshair; it does not currently provide a file-picker import button. See [Configuration](configuration.md) for the file location and settings.
 
 ## Overlay controls
 
@@ -55,21 +30,56 @@ cppcrosshair overlay restart
 | --- | --- |
 | `cppcrosshair overlay start` | Start the overlay. |
 | `cppcrosshair overlay stop` | Stop the overlay process. |
-| `cppcrosshair overlay restart` | Restart the overlay process. |
-| `cppcrosshair overlay status` | Show status and the active backend. |
+| `cppcrosshair overlay restart` | Restart the overlay process and reload the saved image and offsets. |
+| `cppcrosshair overlay status` | Show whether the overlay is running and which backend it uses. |
 | `cppcrosshair overlay show` | Show the overlay, starting it if needed. |
 | `cppcrosshair overlay hide` | Hide it without stopping the process. |
-| `cppcrosshair overlay toggle` | Toggle visibility; start visibly if stopped. |
-| `cppcrosshair overlay switch` | Stop a running overlay or start a stopped one. |
-| `cppcrosshair overlay log` | Print the current overlay log. |
+| `cppcrosshair overlay toggle` | Toggle visibility; start visibly if the overlay is stopped. |
+| `cppcrosshair overlay switch` | Start the overlay if stopped; otherwise stop its process. |
 
-The distinction is important: `overlay toggle` changes visibility, while `overlay switch` starts or stops the process.
+Use `toggle` when you want a shortcut to show or hide the crosshair. Use `switch` when you want a shortcut to start or stop the overlay process.
 
-To select a backend, append `--backend auto`, `--backend wayland` or `--backend x11` to `start`, `restart`, `show` or `toggle`. See [Overlay backends](overlay-backends.md).
+## Keyboard shortcuts
 
-## Language
+Keyboard shortcuts are configured by your desktop environment or compositor, not by CppCrosshair.
 
-Show or change the interface language:
+Most desktop environments provide a graphical **Keyboard Shortcuts** or **Custom Shortcuts** settings page. This is the recommended way to create a global shortcut: add a new custom command, assign the key combination you want, and set its command to:
+
+```sh
+cppcrosshair overlay toggle
+```
+
+You can replace `toggle` with another overlay command. For example, `cppcrosshair overlay switch` starts the overlay when it is stopped and stops the running process when pressed again.
+
+### Hyprland (Lua configuration)
+
+Modern Hyprland uses a Lua configuration file at `~/.config/hypr/hyprland.lua`. Add a binding such as this to the file:
+
+```lua
+hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("cppcrosshair overlay switch"))
+```
+
+This example binds **Super + Shift + C** to the `switch` command. Change the key combination or replace `switch` with `toggle` to make the shortcut show and hide the overlay instead. Hyprland reloads its Lua configuration when the file is saved; you can also run `hyprctl reload`.
+
+## Select the rendering backend
+
+By default, CppCrosshair selects the best available backend automatically: native Wayland with `wlr-layer-shell`, then X11/XWayland if available.
+
+To choose one explicitly when starting or restarting the overlay:
+
+```sh
+cppcrosshair overlay start --backend wayland
+cppcrosshair overlay start --backend x11
+cppcrosshair overlay restart --backend auto
+```
+
+An explicit backend request does not silently fall back to another backend. The Wayland backend requires a Wayland session and a compositor that supports `wlr-layer-shell`. The X11 backend requires `DISPLAY`. Check the selected backend with `cppcrosshair overlay status`.
+
+See [Overlay backends](overlay-backends.md) for more details.
+
+## Interface language
+
+Show the current language or change it from the CLI:
 
 ```sh
 cppcrosshair language
@@ -78,18 +88,28 @@ cppcrosshair language en
 cppcrosshair language ru
 ```
 
-The editor also has a language selector in its Settings tab. Changes are saved and sent to already running editor and overlay processes. The `system` setting uses Russian for Russian system locales and English otherwise. See [Configuration](configuration.md) for details.
+The editor also has a language selector in its **Settings** tab. The `system` setting uses Russian on Russian system locales and English otherwise. Changes are saved and sent to already running components.
 
-## Help
+## Editor and general commands
 
-The CLI provides focused help for each command group:
+| Command | Action |
+| --- | --- |
+| `cppcrosshair editor start` | Start the editor or raise its existing window. |
+| `cppcrosshair editor stop` | Stop the editor. |
+| `cppcrosshair editor restart` | Restart the editor. |
+| `cppcrosshair editor status` | Show editor status. |
+| `cppcrosshair editor log` | Print the editor log. |
+| `cppcrosshair status` | Show the status of both components. |
+| `cppcrosshair version` | Print the application version. |
+
+Append `--follow` to an editor or overlay `log` command to follow new entries. Use `Ctrl+C` to stop following.
+
+For all available options, run:
 
 ```sh
 cppcrosshair --help
 cppcrosshair editor --help
 cppcrosshair overlay --help
-cppcrosshair editor log --help
-cppcrosshair overlay log --help
 ```
 
-For shortcuts and desktop autostart, see [Compositor integration](compositor-integration.md). For status and log-based diagnosis, see [Troubleshooting](troubleshooting.md).
+For configuration file locations and setting details, see [Configuration](configuration.md). For common startup problems, see [Troubleshooting](troubleshooting.md).
