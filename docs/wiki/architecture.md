@@ -1,52 +1,37 @@
 # Architecture
 
-CppCrosshair has one public entry point and two private long-running components.
+CppCrosshair has one public command-line entry point and two private long-running components. This page describes how those pieces interact.
 
-## Process layout
+## Processes
 
 - `cppcrosshair` is the public CLI and process manager.
-- `cppcrosshair-editor` is the Qt 6 editor.
-- `cppcrosshair-overlay` draws the overlay. It selects a rendering backend at
-  startup; the user does not choose a separate build.
+- `cppcrosshair-editor` is the Qt 6 graphical editor.
+- `cppcrosshair-overlay` draws the on-screen crosshair.
 
-The manager locates the private executables beside itself in a build tree, or
-under `libexec/cppcrosshair` after installation. Users and desktop integrations
-should call only `cppcrosshair`, not the private executable names.
+The manager starts components on demand. After installation, the private executables live under `libexec/cppcrosshair`; in a build tree, they can be located beside the manager. User scripts and desktop integrations should call only `cppcrosshair`.
 
-## IPC and process lifetime
+## Process lifecycle and IPC
 
-The manager starts components on demand and communicates with each through a
-per-user Unix-domain socket:
+The manager communicates with each component through a per-user Unix-domain socket:
 
 - `$XDG_RUNTIME_DIR/cppcrosshair/editor.sock`
 - `$XDG_RUNTIME_DIR/cppcrosshair/overlay.sock`
 
-When `XDG_RUNTIME_DIR` is unset, the IPC helper uses a private
-`/tmp/cppcrosshair-<uid>` directory. Lock files use `flock`, so a second
-component instance does not start. The runtime directory and socket permissions
-are restricted to the current user.
+When `XDG_RUNTIME_DIR` is unavailable, the IPC helper uses a private `/tmp/cppcrosshair-<uid>` directory. Lock files use `flock` to prevent duplicate component instances. Runtime directories and sockets are restricted to the current user.
 
-The manager writes component logs to
-`$XDG_STATE_HOME/cppcrosshair`, or to `~/.local/state/cppcrosshair` when
-`XDG_STATE_HOME` is unset.
+## Overlay rendering
 
-## Overlay backends
+The overlay selects a backend at startup:
 
-Backend selection is controlled by `cppcrosshair overlay start --backend
-auto|wayland|x11`. The default `auto` prefers native Wayland in a Wayland
-session and falls back to X11/XWayland when possible. Explicit `wayland` and
-`x11` selections are strict: startup fails if the requested backend is not
-available, rather than silently switching.
+- **Wayland:** uses the compositor's `wlr-layer-shell` protocol and creates a transparent overlay-layer surface for each output. Its input region is empty, allowing pointer events to pass through.
+- **X11 / XWayland:** uses an override-redirect window, the Shape extension and an empty input region.
 
-In a Wayland session, the native backend uses the compositor's
-`wlr-layer-shell` protocol. It creates a transparent overlay-layer surface for
-each output, sets an empty input region so pointer events pass through, and
-draws the configured crosshair at each output's center.
+The default `auto` mode prefers Wayland when layer-shell is available, then uses X11/XWayland when possible. Explicit backend selection is strict and does not silently fall back. The user-facing CLI remains the same for both backends.
 
-In `auto` mode, if the compositor does not advertise layer-shell and an X11
-display is available, the process falls back to the X11 backend. The X11 backend uses an
-override-redirect window, the Shape extension and an empty input region. This
-also covers XWayland sessions.
+## Configuration and logs
 
-A pure X11 session uses the X11 backend directly. The user-facing CLI remains
-the same in all cases.
+User configuration is stored under `$XDG_CONFIG_HOME/cppcrosshair/`, or `~/.config/cppcrosshair/` when unset.
+
+Logs are stored under `$XDG_STATE_HOME/cppcrosshair/`, or `~/.local/state/cppcrosshair/` when unset. Each component starts with a fresh log file when launched as a new process.
+
+For user-facing settings and diagnostic commands, see [Configuration](configuration.md) and [Troubleshooting](troubleshooting.md).
