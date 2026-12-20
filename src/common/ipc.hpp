@@ -9,8 +9,6 @@
 #include <QFileInfo>
 #include <QFileDevice>
 #include <QHash>
-#include <QFileDevice>
-#include <QHash>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QLockFile>

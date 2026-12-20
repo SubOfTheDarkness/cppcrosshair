@@ -146,7 +146,10 @@ if(CPPCROSSHAIR_ENABLE_WAYLAND)
     list(APPEND OVERLAY_LIBRARIES Qt6::Gui PkgConfig::WAYLAND_CLIENT)
 endif()
 
-qt_add_executable(cppcrosshair-overlay ${OVERLAY_SOURCES})
+if(WIN32)
+    set(CPPCROSSHAIR_GUI_TARGET_ARG WIN32)
+endif()
+qt_add_executable(cppcrosshair-overlay ${CPPCROSSHAIR_GUI_TARGET_ARG} ${OVERLAY_SOURCES})
 target_include_directories(cppcrosshair-overlay PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/overlay"
@@ -163,7 +166,7 @@ target_compile_definitions(cppcrosshair-overlay PRIVATE
 )
 cppcrosshair_set_warnings(cppcrosshair-overlay)
 
-qt_add_executable(cppcrosshair-editor
+qt_add_executable(cppcrosshair-editor ${CPPCROSSHAIR_GUI_TARGET_ARG}
     src/editor/editor-main.cpp
     src/editor/editor-window.h
     src/editor/editor-window.cpp
@@ -193,7 +196,6 @@ cppcrosshair_set_warnings(cppcrosshair-editor)
 
 if(WIN32)
     foreach(target cppcrosshair-editor cppcrosshair-overlay)
-        set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)
         target_compile_definitions(${target} PRIVATE
             WINVER=0x0A00
             _WIN32_WINNT=0x0A00
