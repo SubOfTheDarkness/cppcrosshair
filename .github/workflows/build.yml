@@ -60,8 +60,11 @@ jobs:
           result=$?
           set -e
           test "$result" -eq 2
+          state="$RUNNER_TEMP/cppcrosshair-state"
+          mkdir -p "$state"
           set +e
-          env -u WAYLAND_DISPLAY -u DISPLAY "$stage/usr/bin/cppcrosshair" overlay start --backend wayland
+          XDG_STATE_HOME="$state" env -u WAYLAND_DISPLAY -u DISPLAY "$stage/usr/bin/cppcrosshair" overlay start --backend wayland
           result=$?
           set -e
           test "$result" -eq 1
+          grep -q "Wayland backend was requested, but WAYLAND_DISPLAY is not set." "$state/cppcrosshair/overlay.log"
