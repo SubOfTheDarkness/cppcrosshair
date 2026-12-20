@@ -30,6 +30,7 @@ void printUsage() {
     std::cerr << "Usage: cppcrosshair-overlay [--backend auto|wayland|x11]\n";
 }
 
+#if !CPP_CROSSHAIR_HAS_X11 || !CPP_CROSSHAIR_HAS_WAYLAND
 int backendNotBuilt(const char* backend) {
     std::cerr << "The " << backend << " backend was not built into this package.\n"
               << "Rebuild with -DCPPCROSSHAIR_ENABLE_"
@@ -37,6 +38,7 @@ int backendNotBuilt(const char* backend) {
               << "=ON.\n";
     return 1;
 }
+#endif
 }
 
 int main(int argc, char* argv[]) {
