@@ -1,0 +1,191 @@
+#include "editor-window.h"
+#include "ui_overlay_editor_window.h"
+#include "config.hpp"
+#include "terminal_about_dialog.h"
+#include "pixel_canvas.h"
+#include "icon.xpm"
+
+#include <QFile>
+#include <QTextStream>
+#include <QMessageBox>
+#include <QRegularExpression>
+#include <QPushButton>
+#include <QMap>
+
+#include <filesystem>
+
+EditorWindow::EditorWindow(QWidget* parent)
+    : QWidget(parent), ui(new Ui::overlay_editor_window) {
+    ui->setupUi(this);
+    setWindowIcon(QIcon(QPixmap(app_icon_xpm)));
+    ui->verticalLayout_2->setAlignment(ui->pixel_canvas, Qt::AlignCenter);
+    ui->xoffset_spin->setRange(-2048, 2048);
+    ui->yoffset_spin->setRange(-2048, 2048);
+
+    const auto config = cppcrosshair::loadConfig();
+    ui->xoffset_spin->setValue(config.offsetX);
+    ui->yoffset_spin->setValue(config.offsetY);
+
+    // Process control and hotkey controls are deliberately not connected:
+    // all runtime management belongs to the cppcrosshair CLI.
+    ui->main_tabs->removeTab(ui->main_tabs->indexOf(ui->tab_controller));
+    ui->hotkey_overlay_keyseq->setVisible(false);
+    ui->info_hotkey_lbl->setVisible(false);
+
+    setupPalette();
+    connect(ui->editor_save_btn, &QPushButton::clicked,
+            this, &EditorWindow::saveXpmFile);
+    connect(ui->editor_cancel_btn, &QPushButton::clicked,
+            this, &EditorWindow::cancelChanges);
+    connect(ui->editor_clear_btn, &QPushButton::clicked,
+            ui->pixel_canvas, &PixelCanvas::clearCanvas);
+    connect(ui->sett_about_btn, &QPushButton::clicked,
+            this, &EditorWindow::showAboutDialog);
+    loadXpmFile();
+}
+
+EditorWindow::~EditorWindow() {
+    delete ui;
+}
+
+void EditorWindow::setupPalette() {
+    struct PaletteItem { QPushButton* button; QString color; };
+    const QList<PaletteItem> palette = {
+        {ui->palette_red_btn, "#FF0000"}, {ui->palette_blue_btn, "#0000FF"},
+        {ui->palette_green_btn, "#00FF00"}, {ui->palette_lblue_btn, "#00CED1"},
+        {ui->palette_dgreen_btn, "#006400"}, {ui->palette_yellow_btn, "#FFFF00"},
+        {ui->palette_white_btn, "#FFFFFF"}, {ui->palette_magenta_btn, "#FF00FF"},
+        {ui->palette_black_btn, "#000000"}, {ui->palette_orange_btn, "#FF8C00"}
+    };
+
+    const QString style =
+        "QPushButton { background-color: %1; border: 1px solid #7f8c8d; "
+        "border-radius: 4px; min-width: 24px; max-width: 24px; "
+        "min-height: 24px; max-height: 24px; } "
+        "QPushButton:hover { border: 2px solid #2c3e50; }";
+
+    for (const auto& item : palette) {
+        item.button->setText("");
+        item.button->setStyleSheet(style.arg(item.color));
+        connect(item.button, &QPushButton::clicked, this, [this, item]() {
+            ui->pixel_canvas->setBrushColor(QColor(item.color));
+            ui->pixel_canvas->setCursor(Qt::CrossCursor);
+        });
+    }
+
+    connect(ui->palette_eraser_btn, &QPushButton::clicked, this, [this]() {
+        ui->pixel_canvas->setEraserMode(true);
+        ui->pixel_canvas->setCursor(Qt::PointingHandCursor);
+    });
+}
+
+void EditorWindow::cancelChanges() {
+    const auto config = cppcrosshair::loadConfig();
+    ui->xoffset_spin->setValue(config.offsetX);
+    ui->yoffset_spin->setValue(config.offsetY);
+    loadXpmFile();
+}
+
+void EditorWindow::saveXpmFile() {
+    const std::string directory = cppcrosshair::configDirectory();
+    std::error_code error;
+    std::filesystem::create_directories(directory, error);
+    if (error) {
+        QMessageBox::critical(this, "Error", "Cannot create the configuration directory.");
+        return;
+    }
+
+    const QString path = QString::fromStdString(directory + "/crosshair.xpm");
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QMessageBox::critical(this, "Error", "Cannot create crosshair.xpm.");
+        return;
+    }
+
+    QTextStream out(&file);
+    out << "/* XPM */\nstatic char * crosshair_xpm[] = {\n\"32 32 11 1\",\n";
+    out << "\"_ c None\",\n\"R c #FF0000\",\n\"B c #0000FF\",\n"
+           "\"G c #00FF00\",\n\"L c #00CED1\",\n\"D c #006400\",\n"
+           "\"Y c #FFFF00\",\n\"W c #FFFFFF\",\n\"M c #FF00FF\",\n"
+           "\"K c #000000\",\n\"O c #FF8C00\",\n";
+
+    const auto& grid = ui->pixel_canvas->getGridData();
+    for (int row = 0; row < 32; ++row) {
+        out << "\"";
+        for (int column = 0; column < 32; ++column) {
+            if (!grid[row][column].isValid()) {
+                out << "_";
+                continue;
+            }
+
+            const QString color = grid[row][column].name().toUpper();
+            if (color == "#FF0000") out << "R";
+            else if (color == "#0000FF") out << "B";
+            else if (color == "#00FF00") out << "G";
+            else if (color == "#00CED1") out << "L";
+            else if (color == "#006400") out << "D";
+            else if (color == "#FFFF00") out << "Y";
+            else if (color == "#FFFFFF") out << "W";
+            else if (color == "#FF00FF") out << "M";
+            else if (color == "#000000") out << "K";
+            else if (color == "#FF8C00") out << "O";
+            else out << "_";
+        }
+        out << "\",\n";
+    }
+    out << "};\n";
+    file.close();
+
+    cppcrosshair::Config config;
+    config.xpmPath = path.toStdString();
+    config.offsetX = ui->xoffset_spin->value();
+    config.offsetY = ui->yoffset_spin->value();
+
+    if (!cppcrosshair::saveConfig(config)) {
+        QMessageBox::warning(this, "Warning",
+            "Crosshair saved, but config.ini could not be updated.");
+        return;
+    }
+
+    QMessageBox::information(this, "Success", "Configuration successfully saved!");
+}
+
+void EditorWindow::loadXpmFile() {
+    ui->pixel_canvas->clearCanvas();
+    const auto config = cppcrosshair::loadConfig();
+    QFile file(QString::fromStdString(config.xpmPath));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return;
+    }
+
+    QTextStream input(&file);
+    const QString content = input.readAll();
+    file.close();
+
+    QMap<QChar, QColor> colors;
+    colors['R'] = QColor("#FF0000"); colors['B'] = QColor("#0000FF");
+    colors['G'] = QColor("#00FF00"); colors['L'] = QColor("#00CED1");
+    colors['D'] = QColor("#006400"); colors['Y'] = QColor("#FFFF00");
+    colors['W'] = QColor("#FFFFFF"); colors['M'] = QColor("#FF00FF");
+    colors['K'] = QColor("#000000"); colors['O'] = QColor("#FF8C00");
+
+    const QRegularExpression expression("\"([R_BGLDYWMKO]{32})\"");
+    auto matches = expression.globalMatch(content);
+    int row = 0;
+    while (matches.hasNext() && row < 32) {
+        const QString pixels = matches.next().captured(1);
+        for (int column = 0; column < 32; ++column) {
+            const QChar pixel = pixels.at(column);
+            if (colors.contains(pixel)) {
+                ui->pixel_canvas->setPixelColor(row, column, colors[pixel]);
+            }
+        }
+        ++row;
+    }
+    ui->pixel_canvas->refresh();
+}
+
+void EditorWindow::showAboutDialog() {
+    TerminalAboutDialog::showAbout(
+        this, "Cross-platform pixel-art crosshair editor for CppCrosshair.");
+}

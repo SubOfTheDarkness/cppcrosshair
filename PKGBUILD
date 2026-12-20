@@ -1,17 +1,14 @@
 # Maintainer: SubOfTheDarkness <204970490+SubOfTheDarkness@users.noreply.github.com>
-pkgname=cppcrosshair-toolkit
-pkgver=1.0.0
+pkgname=cppcrosshair
+pkgver=2.0.0
 pkgrel=1
-pkgdesc="Pixel crosshair manager: standalone lightweight X11 overlay and Qt6 editor"
+pkgdesc="Pixel-art crosshair editor and overlay manager"
 arch=('x86_64')
 url="https://github.com/SubOfTheDarkness/cppcrosshair-qt"
 license=('GPL-3.0-or-later')
-depends=('qt6-base' 'libx11' 'libxext' 'libxpm' 'procps-ng')
+depends=('qt6-base' 'libx11' 'libxext' 'libxpm')
 makedepends=('cmake')
 options=('!debug')
-
-source=()
-sha256sums=()
 
 build() {
   cmake -B build -S "$startdir" \
@@ -20,7 +17,6 @@ build() {
     -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build build
 }
-
 package() {
   DESTDIR="$pkgdir" cmake --install build --component app
 }

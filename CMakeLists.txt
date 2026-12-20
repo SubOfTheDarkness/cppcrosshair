@@ -1,100 +1,78 @@
 cmake_minimum_required(VERSION 3.16)
-project(CrosshairToolKit VERSION 1.0 LANGUAGES CXX)
+project(CppCrosshair VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS ON)
 
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
-set(CMAKE_AUTOUIC ON)
+include(GNUInstallDirs)
+include(CTest)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 find_package(X11 REQUIRED)
 
 if(NOT X11_Xpm_FOUND)
-    message(FATAL_ERROR "libXpm development package not found! Please install libxpm-dev (Debian) or libxpm (Arch).")
+    message(FATAL_ERROR "libXpm development files are required for the X11 backend.")
 endif()
 
-add_executable(crosshair_overlay overlay_main.cpp)
+set(CPP_CROSSHAIR_LIBEXECDIR_REL "\${CMAKE_INSTALL_LIBEXECDIR}/cppcrosshair")
 
-set_target_properties(crosshair_overlay PROPERTIES 
-    AUTOMOC OFF 
-    AUTOUIC OFF
-    AUTORCC OFF
+add_executable(cppcrosshair src/cli/main.cpp)
+target_include_directories(cppcrosshair PRIVATE "\${CMAKE_CURRENT_SOURCE_DIR}/src/common")
+target_compile_definitions(cppcrosshair PRIVATE
+    CPP_CROSSHAIR_VERSION="\${PROJECT_VERSION}"
+    CPP_CROSSHAIR_LIBEXECDIR_REL="\${CPP_CROSSHAIR_LIBEXECDIR_REL}"
 )
 
-target_link_libraries(crosshair_overlay PRIVATE 
-    X11::X11 
-    X11::Xext
-    X11::Xpm
+add_executable(cppcrosshair-overlay src/overlay/overlay-main.cpp)
+target_include_directories(cppcrosshair-overlay PRIVATE
+    "\${CMAKE_CURRENT_SOURCE_DIR}/src/common"
 )
-
-target_compile_options(crosshair_overlay PRIVATE -Os)
+target_link_libraries(cppcrosshair-overlay PRIVATE X11::X11 X11::Xext X11::Xpm)
+target_compile_options(cppcrosshair-overlay PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(cppcrosshair-editor
-    editor_main.cpp
-    overlay_editor_window.h
-    overlay_editor_window.cpp
+    src/editor/editor-main.cpp
+    src/editor/editor-window.h
+    src/editor/editor-window.cpp
     overlay_editor_window.ui
     pixel_canvas.h
     pixel_canvas.cpp
     terminal_about_dialog.cpp
     terminal_about_dialog.h
 )
-target_include_directories(cppcrosshair-editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(cppcrosshair-editor PRIVATE 
-    Qt6::Core 
-    Qt6::Gui 
-    Qt6::Widgets
-    X11::X11
+target_include_directories(cppcrosshair-editor PRIVATE
+    "\${CMAKE_CURRENT_SOURCE_DIR}"
+    "\${CMAKE_CURRENT_SOURCE_DIR}/src/common"
 )
-
-
+target_link_libraries(cppcrosshair-editor PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+target_compile_options(cppcrosshair-editor PRIVATE -Wall -Wextra -Wpedantic)
 
 option(BUILD_PLASMA_WIDGET "Build KDE Plasma 6 configuration widget plugin" OFF)
-
 if(BUILD_PLASMA_WIDGET)
-    message(STATUS "-> KDE Plasma 6 widget build is ENABLED")
-    
     find_package(Qt6 REQUIRED COMPONENTS Qml)
     add_subdirectory(plasma-widget)
-else()
-    message(STATUS "-> KDE Plasma 6 widget build is DISABLED (Pass -DBUILD_PLASMA_WIDGET=ON to enable)")
 endif()
 
+install(TARGETS cppcrosshair RUNTIME DESTINATION "\${CMAKE_INSTALL_BINDIR}" COMPONENT app)
+install(TARGETS cppcrosshair-overlay cppcrosshair-editor
+    RUNTIME DESTINATION "\${CPP_CROSSHAIR_LIBEXECDIR_REL}" COMPONENT app)
+install(FILES cppcrosshair.desktop
+    DESTINATION "\${CMAKE_INSTALL_DATADIR}/applications" COMPONENT app)
+install(FILES icon.png
+    DESTINATION "\${CMAKE_INSTALL_DATADIR}/pixmaps" RENAME cppcrosshair.png COMPONENT app)
 
-
-install(TARGETS cppcrosshair-editor crosshair_overlay 
-        DESTINATION bin 
-        COMPONENT app)
-
-install(FILES cppcrosshair.desktop 
-        DESTINATION share/applications 
-        COMPONENT app)
-
-install(FILES icon.png 
-        DESTINATION share/pixmaps 
-        RENAME cppcrosshair.png 
-        COMPONENT app)
-
-set(CPACK_PACKAGE_NAME "cppcrosshair-toolkit")
-set(CPACK_PACKAGE_VERSION "1.0.0")
+set(CPACK_PACKAGE_NAME "cppcrosshair")
+set(CPACK_PACKAGE_VERSION "\${PROJECT_VERSION}")
 set(CPACK_PACKAGE_RELEASE "1")
 set(CPACK_PACKAGE_CONTACT "SubOfTheDarkness <204970490+SubOfTheDarkness@users.noreply.github.com>")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Pixel crosshair manager: standalone lightweight X11 overlay and Qt6 editor")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Pixel-art crosshair editor and overlay manager")
 set(CPACK_PACKAGE_VENDOR "SubOfTheDarkness")
-
-set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT) 
 set(CPACK_GENERATOR "DEB")
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
-
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "libc6, libqt6widgets6 (>= 6.0), libx11-6, libxext6, libxpm4, procps")
-
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "libc6, libqt6widgets6 (>= 6.0), libx11-6, libxext6, libxpm4")
 set(CPACK_STRIP_FILES TRUE)
-set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "${CMAKE_CURRENT_SOURCE_DIR}/debian/postinst;${CMAKE_CURRENT_SOURCE_DIR}/debian/postrm")
-
 set(CPACK_DEB_COMPONENT_INSTALL ON)
-
 set(CPACK_COMPONENTS_ALL app)
-
 include(CPack)

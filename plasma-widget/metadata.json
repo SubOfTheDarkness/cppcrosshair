@@ -3,11 +3,11 @@
     "X-Plasma-API-Minimum-Version": "6.0",
     "KPlugin": {
         "Id": "com.github.subofthedarkness.cppcrosshair",
-        "Name": "Crosshair Controller",
-        "Description": "Control of the lightweight game overlay for the crosshair",
+        "Name": "CppCrosshair Controller",
+        "Description": "Control the CppCrosshair overlay and editor",
         "Icon": "crosshair",
         "Author": "SubOfTheDarkness",
-        "Version": "1.0",
+        "Version": "2.0.0",
         "Website": "https://github.com/SubOfTheDarkness/cppcrosshair-qt",
         "Category": "Utilities"
     },

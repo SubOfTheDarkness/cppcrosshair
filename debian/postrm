@@ -1,8 +1,0 @@
-#!/bin/sh
-set -e
-
-if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
-    update-alternatives --remove cppcrosshair-toolkit /usr/bin/cppcrosshair-editor
-fi
-
-exit 0
