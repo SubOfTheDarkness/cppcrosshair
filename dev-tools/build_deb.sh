@@ -7,7 +7,7 @@ if ! docker image inspect cppcrosshair-builder &> /dev/null; then
     cat << 'EOF' > Dockerfile.tmp
 FROM ubuntu:24.04
 RUN apt-get update -y && \
-    apt-get install -y cmake make g++ qt6-base-dev libx11-dev libxext-dev libxpm-dev && \
+    apt-get install -y cmake make g++ qt6-base-dev libx11-dev libxext-dev libxpm-dev \\\n        libwayland-dev libwayland-bin pkg-config && \\
     rm -rf /var/lib/apt/lists/*
 EOF
 
