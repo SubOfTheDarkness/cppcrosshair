@@ -59,3 +59,8 @@ jobs:
           result=$?
           set -e
           test "$result" -eq 2
+          set +e
+          env -u WAYLAND_DISPLAY -u DISPLAY "$stage/usr/bin/cppcrosshair" overlay start --backend wayland
+          result=$?
+          set -e
+          test "$result" -eq 1
