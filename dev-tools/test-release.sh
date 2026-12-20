@@ -43,13 +43,14 @@ grep -Fxq "/usr/share/man/man1/cppcrosshair.1" <<< "$RPM_FILES"
 grep -Fxq "/usr/share/man/ru/man1/cppcrosshair.1" <<< "$RPM_FILES"
 
 echo "Checking Arch package contents..."
-tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/bin/cppcrosshair$'
-tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/libexec/cppcrosshair/cppcrosshair-overlay$'
-tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/share/man/man1/cppcrosshair.1$'
-tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/share/man/ru/man1/cppcrosshair.1$'
-tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgname = cppcrosshair"
-tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgver = $VERSION-$PACKAGE_RELEASE"
+ARCH_FILES="$(tar --zstd -tf "$ARCH_FILE")"
+awk '$0 ~ /(^|\/)usr\/bin\/cppcrosshair$/ { found = 1 } END { exit !found }' <<< "$ARCH_FILES"
+awk '$0 ~ /(^|\/)usr\/libexec\/cppcrosshair\/cppcrosshair-overlay$/ { found = 1 } END { exit !found }' <<< "$ARCH_FILES"
+awk '$0 ~ /(^|\/)usr\/share\/man\/man1\/cppcrosshair\.1$/ { found = 1 } END { exit !found }' <<< "$ARCH_FILES"
+awk '$0 ~ /(^|\/)usr\/share\/man\/ru\/man1\/cppcrosshair\.1$/ { found = 1 } END { exit !found }' <<< "$ARCH_FILES"
 ARCH_INFO="$(tar --zstd -xOf "$ARCH_FILE" .PKGINFO)"
+grep -Fq "pkgname = cppcrosshair" <<< "$ARCH_INFO"
+grep -Fq "pkgver = $VERSION-$PACKAGE_RELEASE" <<< "$ARCH_INFO"
 grep -Fq "conflict = cppcrosshair-toolkit" <<< "$ARCH_INFO"
 grep -Fq "conflict = cppcrosshair-toolkit-git" <<< "$ARCH_INFO"
 
