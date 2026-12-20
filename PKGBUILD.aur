@@ -1,13 +1,13 @@
 # Maintainer: SubOfTheDarkness <204970490+SubOfTheDarkness@users.noreply.github.com>
 pkgname=cppcrosshair-git
 _pkgname=cppcrosshair
-pkgver=2.0.0.r0.g0000000
+pkgver=0.0.0.r0.g0000000
 pkgrel=5
 pkgdesc="Pixel-art crosshair editor and overlay manager"
 arch=('x86_64')
 url="https://github.com/SubOfTheDarkness/cppcrosshair-qt"
 license=('GPL-3.0-or-later')
-depends=('qt6-base' 'libx11' 'libxext' 'libxpm' 'wayland')
+depends=('qt6-base' 'libx11' 'libxext' 'libxpm' 'libxrender' 'wayland')
 makedepends=('cmake' 'git' 'pkgconf' 'wayland')
 provides=('cppcrosshair')
 conflicts=('cppcrosshair' 'cppcrosshair-toolkit' 'cppcrosshair-toolkit-git')
@@ -16,7 +16,9 @@ source=("${_pkgname}::git+${url}.git")
 sha256sums=('SKIP')
 pkgver() {
   cd "$srcdir/$_pkgname"
-  printf "2.0.0.r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+  project_version="$(< VERSION)"
+  project_version="${project_version//-/_}"
+  printf "%s.r%s.g%s" "$project_version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 build() {
   cmake -B build -S "$srcdir/$_pkgname" \
