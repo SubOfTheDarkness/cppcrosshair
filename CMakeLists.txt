@@ -15,33 +15,41 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(GNUInstallDirs)
 
-option(CPPCROSSHAIR_ENABLE_X11 "Build the X11 overlay backend" ON)
-option(CPPCROSSHAIR_ENABLE_WAYLAND "Build the Wayland overlay backend" ON)
-
-if(NOT CPPCROSSHAIR_ENABLE_X11 AND NOT CPPCROSSHAIR_ENABLE_WAYLAND)
-    message(FATAL_ERROR "At least one overlay backend must be enabled.")
-endif()
-
-if(CPPCROSSHAIR_ENABLE_X11)
-    message(STATUS "CppCrosshair X11 backend: enabled")
-    find_package(X11 REQUIRED COMPONENTS Xext Xpm Xrender)
+if(WIN32)
+    option(CPPCROSSHAIR_ENABLE_WIN32 "Build the native Win32 overlay backend" ON)
+    set(CPPCROSSHAIR_ENABLE_X11 OFF)
+    set(CPPCROSSHAIR_ENABLE_WAYLAND OFF)
+    if(NOT CPPCROSSHAIR_ENABLE_WIN32)
+        message(FATAL_ERROR "The Win32 overlay backend is required on Windows.")
+    endif()
 else()
-    message(WARNING
-        "CppCrosshair X11 backend is disabled. '--backend x11' will be unavailable.")
-endif()
+    option(CPPCROSSHAIR_ENABLE_X11 "Build the X11 overlay backend" ON)
+    option(CPPCROSSHAIR_ENABLE_WAYLAND "Build the Wayland overlay backend" ON)
+    set(CPPCROSSHAIR_ENABLE_WIN32 OFF)
+    if(NOT CPPCROSSHAIR_ENABLE_X11 AND NOT CPPCROSSHAIR_ENABLE_WAYLAND)
+        message(FATAL_ERROR "At least one overlay backend must be enabled.")
+    endif()
 
-if(CPPCROSSHAIR_ENABLE_WAYLAND)
-    message(STATUS "CppCrosshair Wayland backend: enabled")
-    find_package(PkgConfig REQUIRED)
-    pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
-    find_program(WAYLAND_SCANNER_EXECUTABLE wayland-scanner REQUIRED)
-else()
-    message(WARNING
-        "CppCrosshair Wayland backend is disabled. '--backend wayland' will be unavailable.")
+    if(CPPCROSSHAIR_ENABLE_X11)
+        message(STATUS "CppCrosshair X11 backend: enabled")
+        find_package(X11 REQUIRED COMPONENTS Xext Xpm Xrender)
+    else()
+        message(WARNING
+            "CppCrosshair X11 backend is disabled. '--backend x11' will be unavailable.")
+    endif()
+
+    if(CPPCROSSHAIR_ENABLE_WAYLAND)
+        message(STATUS "CppCrosshair Wayland backend: enabled")
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+        find_program(WAYLAND_SCANNER_EXECUTABLE wayland-scanner REQUIRED)
+    else()
+        message(WARNING
+            "CppCrosshair Wayland backend is disabled. '--backend wayland' will be unavailable.")
+    endif()
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network LinguistTools)
-find_package(Threads REQUIRED)
 
 if(CPPCROSSHAIR_ENABLE_X11)
     set(CPP_CROSSHAIR_HAS_X11 1)
@@ -54,6 +62,20 @@ if(CPPCROSSHAIR_ENABLE_WAYLAND)
 else()
     set(CPP_CROSSHAIR_HAS_WAYLAND 0)
 endif()
+
+if(CPPCROSSHAIR_ENABLE_WIN32)
+    set(CPP_CROSSHAIR_HAS_WINDOWS 1)
+else()
+    set(CPP_CROSSHAIR_HAS_WINDOWS 0)
+endif()
+
+function(cppcrosshair_set_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endfunction()
 
 if(WIN32)
     set(CPP_CROSSHAIR_LIBEXECDIR_REL "${CMAKE_INSTALL_BINDIR}")
@@ -68,8 +90,9 @@ target_compile_definitions(cppcrosshair PRIVATE
     CPP_CROSSHAIR_LIBEXECDIR_REL="${CPP_CROSSHAIR_LIBEXECDIR_REL}"
     CPP_CROSSHAIR_HAS_X11=${CPP_CROSSHAIR_HAS_X11}
     CPP_CROSSHAIR_HAS_WAYLAND=${CPP_CROSSHAIR_HAS_WAYLAND}
+    CPP_CROSSHAIR_HAS_WINDOWS=${CPP_CROSSHAIR_HAS_WINDOWS}
 )
-target_compile_options(cppcrosshair PRIVATE -Wall -Wextra -Wpedantic)
+cppcrosshair_set_warnings(cppcrosshair)
 target_link_libraries(cppcrosshair PRIVATE Qt6::Core Qt6::Network)
 
 set(OVERLAY_SOURCES
@@ -77,7 +100,10 @@ set(OVERLAY_SOURCES
 )
 set(OVERLAY_LIBRARIES Qt6::Core Qt6::Network)
 
-if(CPPCROSSHAIR_ENABLE_X11)
+if(WIN32)
+    list(APPEND OVERLAY_SOURCES src/overlay/windows-backend.cpp)
+    list(APPEND OVERLAY_LIBRARIES Qt6::Gui user32 gdi32)
+elseif(CPPCROSSHAIR_ENABLE_X11)
     list(APPEND OVERLAY_SOURCES src/overlay/x11-backend.cpp)
     list(APPEND OVERLAY_LIBRARIES X11::X11 X11::Xext X11::Xpm X11::Xrender)
 endif()
@@ -124,6 +150,7 @@ qt_add_executable(cppcrosshair-overlay ${OVERLAY_SOURCES})
 target_include_directories(cppcrosshair-overlay PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/overlay"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
 )
 if(CPPCROSSHAIR_ENABLE_WAYLAND)
     target_include_directories(cppcrosshair-overlay PRIVATE "${WAYLAND_PROTOCOL_DIR}")
@@ -132,8 +159,9 @@ target_link_libraries(cppcrosshair-overlay PRIVATE ${OVERLAY_LIBRARIES})
 target_compile_definitions(cppcrosshair-overlay PRIVATE
     CPP_CROSSHAIR_HAS_X11=${CPP_CROSSHAIR_HAS_X11}
     CPP_CROSSHAIR_HAS_WAYLAND=${CPP_CROSSHAIR_HAS_WAYLAND}
+    CPP_CROSSHAIR_HAS_WINDOWS=${CPP_CROSSHAIR_HAS_WINDOWS}
 )
-target_compile_options(cppcrosshair-overlay PRIVATE -Wall -Wextra -Wpedantic)
+cppcrosshair_set_warnings(cppcrosshair-overlay)
 
 qt_add_executable(cppcrosshair-editor
     src/editor/editor-main.cpp
@@ -148,9 +176,10 @@ qt_add_executable(cppcrosshair-editor
 target_include_directories(cppcrosshair-editor PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/editor"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
 )
 target_link_libraries(cppcrosshair-editor PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Threads::Threads
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
 )
 target_compile_definitions(cppcrosshair-editor PRIVATE
     CPP_CROSSHAIR_VERSION="${PROJECT_VERSION}"
@@ -160,7 +189,17 @@ set_target_properties(cppcrosshair-editor PROPERTIES
     AUTOUIC ON
     AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/src/editor"
 )
-target_compile_options(cppcrosshair-editor PRIVATE -Wall -Wextra -Wpedantic)
+cppcrosshair_set_warnings(cppcrosshair-editor)
+
+if(WIN32)
+    foreach(target cppcrosshair-editor cppcrosshair-overlay)
+        set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)
+        target_compile_definitions(${target} PRIVATE
+            WINVER=0x0A00
+            _WIN32_WINNT=0x0A00
+        )
+    endforeach()
+endif()
 
 set(CPPCROSSHAIR_TRANSLATION_TS_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/translations/cppcrosshair_en.ts"
@@ -216,6 +255,10 @@ install(FILES cppcrosshair.desktop
 install(FILES icon.png
     DESTINATION "${CMAKE_INSTALL_DATADIR}/pixmaps"
     RENAME cppcrosshair.png COMPONENT app)
+install(FILES docs/man/man1/cppcrosshair.1
+    DESTINATION "${CMAKE_INSTALL_MANDIR}/man1" COMPONENT app)
+install(FILES docs/man/ru/man1/cppcrosshair.1
+    DESTINATION "${CMAKE_INSTALL_MANDIR}/ru/man1" COMPONENT app)
 set(CPACK_PACKAGE_NAME "cppcrosshair")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_RELEASE "1")
