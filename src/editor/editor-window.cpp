@@ -13,6 +13,7 @@
 #include <QRegularExpression>
 #include <QPushButton>
 #include <QMap>
+#include <QList>
 #include <QComboBox>
 #include <QSignalBlocker>
 #include <QEvent>
