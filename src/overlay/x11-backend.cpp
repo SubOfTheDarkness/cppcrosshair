@@ -97,14 +97,30 @@ int runX11Overlay() {
     }
 
     XVisualInfo visualInfo {};
-    bool hasArgbVisual =
-        XMatchVisualInfo(display, screen, 32, TrueColor, &visualInfo) != 0;
+    bool hasArgbVisual = false;
     XRenderPictFormat* argbFormat = nullptr;
-    if (hasArgbVisual) {
-        argbFormat = XRenderFindVisualFormat(display, visualInfo.visual);
-        hasArgbVisual = argbFormat &&
-                        argbFormat->type == PictTypeDirect &&
-                        argbFormat->direct.alphaMask != 0;
+
+    XVisualInfo visualTemplate {};
+    visualTemplate.screen = screen;
+    visualTemplate.depth = 32;
+    visualTemplate.c_class = TrueColor;
+    int visualCount = 0;
+    XVisualInfo* visuals = XGetVisualInfo(
+        display, VisualScreenMask | VisualDepthMask | VisualClassMask,
+        &visualTemplate, &visualCount);
+    if (visuals) {
+        for (int index = 0; index < visualCount; ++index) {
+            XRenderPictFormat* format =
+                XRenderFindVisualFormat(display, visuals[index].visual);
+            if (format && format->type == PictTypeDirect &&
+                format->direct.alphaMask != 0) {
+                visualInfo = visuals[index];
+                argbFormat = format;
+                hasArgbVisual = true;
+                break;
+            }
+        }
+        XFree(visuals);
     }
 
     if (!hasArgbVisual &&
