@@ -94,6 +94,7 @@ target_link_libraries(cppcrosshair-editor PRIVATE Qt6::Core Qt6::Gui Qt6::Widget
 set_target_properties(cppcrosshair-editor PROPERTIES
     AUTOMOC ON
     AUTOUIC ON
+    AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 target_compile_options(cppcrosshair-editor PRIVATE -Wall -Wextra -Wpedantic)
 
