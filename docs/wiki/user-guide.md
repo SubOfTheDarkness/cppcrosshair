@@ -25,8 +25,12 @@ cppcrosshair editor restart
 cppcrosshair editor status
 
 cppcrosshair overlay start
+cppcrosshair overlay start --backend wayland
+cppcrosshair overlay start --backend x11
 cppcrosshair overlay stop
 cppcrosshair overlay restart
+cppcrosshair overlay restart --backend wayland
+cppcrosshair overlay restart --backend x11
 cppcrosshair overlay status
 cppcrosshair overlay show
 cppcrosshair overlay hide
@@ -36,6 +40,35 @@ cppcrosshair overlay toggle
 `editor start` also raises the existing editor window when it is already
 running. `overlay toggle` starts the overlay visibly when it is not running;
 otherwise it switches its visibility.
+
+## Choosing the rendering backend
+
+The default is `auto`: prefer native Wayland (`wlr-layer-shell`) in a Wayland
+session, then fall back to X11/XWayland when available.
+
+Force a backend when starting:
+
+```sh
+cppcrosshair overlay start --backend wayland
+cppcrosshair overlay start --backend x11
+```
+
+To switch an already running overlay, use `restart`:
+
+```sh
+cppcrosshair overlay restart --backend wayland
+cppcrosshair overlay restart --backend x11
+```
+
+The `--backend` option also accepts `auto`. An explicitly requested backend
+does not fall back silently: Wayland requires `WAYLAND_DISPLAY` and a usable
+`wlr-layer-shell` protocol; X11 requires `DISPLAY`. The active backend is
+shown by `cppcrosshair overlay status`.
+
+The option may also be used with `show` and `toggle` when those commands
+need to start the overlay. If the overlay is already running with a different
+explicit backend, the manager asks you to use `restart` instead of silently
+switching it.
 
 ## Logs
 

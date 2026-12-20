@@ -35,6 +35,8 @@ Start the overlay and control its visibility:
 
 ```sh
 cppcrosshair overlay start
+cppcrosshair overlay start --backend wayland
+cppcrosshair overlay restart --backend x11
 cppcrosshair overlay hide
 cppcrosshair overlay show
 cppcrosshair overlay toggle
@@ -43,10 +45,12 @@ cppcrosshair overlay stop
 
 See `cppcrosshair help` for the complete command list.
 
-The overlay automatically selects a backend: native Wayland through
+By default the overlay selects a backend automatically: native Wayland through
 `wlr-layer-shell` when available, otherwise X11/XWayland when `DISPLAY` is
-available. Wayland sessions without `wlr-layer-shell` need an XWayland display
-for the fallback backend.
+available. You can force a backend with `--backend auto|wayland|x11` on
+`start`, `restart`, `show` or `toggle`. An explicitly selected backend
+never silently falls back to another one. Use `cppcrosshair overlay status`
+to see the active backend.
 
 ## Documentation
 

@@ -216,7 +216,7 @@ int runX11Overlay() {
         cppcrosshair::ipc::serveOne(
             server, 0, [&](const std::string& command) -> std::string {
                 if (command == "STATUS" || command == "PING") {
-                    return std::string("OK running ") +
+                    return std::string("OK running backend=x11 ") +
                            (visible ? "visible" : "hidden");
                 }
                 if (command == "SHOW" || command == "HIDE" || command == "TOGGLE") {

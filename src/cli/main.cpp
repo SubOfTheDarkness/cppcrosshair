@@ -35,7 +35,8 @@ void printHelp() {
         << "  cppcrosshair version\n"
         << "  cppcrosshair help\n\n"
         << "  cppcrosshair editor start|stop|restart|status\n"
-        << "  cppcrosshair overlay start|stop|restart|show|hide|toggle|status\n";
+        << "  cppcrosshair overlay start|stop|restart [--backend auto|wayland|x11]\n"
+        << "  cppcrosshair overlay show|hide|toggle|status\n";
 }
 
 std::filesystem::path currentExecutable() {
@@ -93,7 +94,7 @@ std::filesystem::path logFile(Service service) {
     return base / (std::string(cppcrosshair::ipc::serviceName(service)) + ".log");
 }
 
-pid_t spawnComponent(Service service) {
+pid_t spawnComponent(Service service, const std::string& backend = "auto") {
     const auto executable = componentExecutable(service);
     if (executable.empty()) {
         std::cerr << "Cannot locate the internal "
@@ -134,7 +135,12 @@ pid_t spawnComponent(Service service) {
 
         const std::string path = executable.string();
         const std::string argumentZero = executable.filename().string();
-        execl(path.c_str(), argumentZero.c_str(), static_cast<char*>(nullptr));
+        if (service == Service::Overlay) {
+            execl(path.c_str(), argumentZero.c_str(),
+                  "--backend", backend.c_str(), static_cast<char*>(nullptr));
+        } else {
+            execl(path.c_str(), argumentZero.c_str(), static_cast<char*>(nullptr));
+        }
         _exit(127);
     }
 
@@ -164,16 +170,24 @@ bool waitForService(Service service, pid_t child, std::string& response) {
     return false;
 }
 
-bool ensureRunning(Service service, bool activateEditor = false) {
+bool ensureRunning(Service service, bool activateEditor = false,
+                   const std::string& overlayBackend = "auto") {
     std::string response;
     if (queryStatus(service, response)) {
+        if (service == Service::Overlay && overlayBackend != "auto" &&
+            response.find("backend=" + overlayBackend) == std::string::npos) {
+            std::cerr << "Overlay is already running with a different backend. "
+                         "Use 'cppcrosshair overlay restart --backend "
+                      << overlayBackend << "' to switch it.\n";
+            return false;
+        }
         if (activateEditor) {
             cppcrosshair::ipc::request(service, "ACTIVATE", response);
         }
         return true;
     }
 
-    const pid_t child = spawnComponent(service);
+    const pid_t child = spawnComponent(service, overlayBackend);
     if (child < 0) {
         return false;
     }
@@ -252,9 +266,16 @@ int handleEditor(const std::string& action) {
     return 2;
 }
 
-int handleOverlay(const std::string& action) {
+int handleOverlay(const std::string& action, const std::string& backend,
+                  bool backendOptionSpecified) {
+    if (backendOptionSpecified && action != "start" && action != "restart" &&
+        action != "show" && action != "toggle") {
+        std::cerr << "--backend can only be used with overlay start, restart, show or toggle.\n";
+        return 2;
+    }
+
     if (action == "start") {
-        if (!ensureRunning(Service::Overlay)) {
+        if (!ensureRunning(Service::Overlay, false, backend)) {
             return 1;
         }
         std::cout << "Overlay is running.\n";
@@ -269,7 +290,7 @@ int handleOverlay(const std::string& action) {
 
     if (action == "restart") {
         stopService(Service::Overlay);
-        if (!ensureRunning(Service::Overlay)) {
+        if (!ensureRunning(Service::Overlay, false, backend)) {
             return 1;
         }
         std::cout << "Overlay restarted.\n";
@@ -295,7 +316,7 @@ int handleOverlay(const std::string& action) {
     }
 
     if (action == "show") {
-        if (!ensureRunning(Service::Overlay)) {
+        if (!ensureRunning(Service::Overlay, false, backend)) {
             return 1;
         }
         std::string response;
@@ -310,11 +331,18 @@ int handleOverlay(const std::string& action) {
     if (action == "toggle") {
         std::string response;
         if (!queryStatus(Service::Overlay, response)) {
-            if (!ensureRunning(Service::Overlay)) {
+            if (!ensureRunning(Service::Overlay, false, backend)) {
                 return 1;
             }
             std::cout << "Overlay started and shown.\n";
             return 0;
+        }
+        if (backendOptionSpecified && backend != "auto" &&
+            response.find("backend=" + backend) == std::string::npos) {
+            std::cerr << "Overlay is already running with a different backend. "
+                         "Use 'cppcrosshair overlay restart --backend "
+                      << backend << "' to switch it.\n";
+            return 1;
         }
         if (!cppcrosshair::ipc::request(Service::Overlay, "TOGGLE", response)) {
             std::cerr << "Cannot contact the overlay.\n";
@@ -362,11 +390,49 @@ int main(int argc, char* argv[]) {
     const std::string component = argv[1];
     const std::string action = argv[2];
 
+    std::string backend = "auto";
+    bool backendOptionSpecified = false;
+    for (int index = 3; index < argc; ++index) {
+        const std::string argument = argv[index];
+        std::string value;
+
+        if (argument == "--backend") {
+            if (backendOptionSpecified || index + 1 >= argc) {
+                std::cerr << "--backend requires exactly one value: auto, wayland or x11.\n";
+                return 2;
+            }
+            backendOptionSpecified = true;
+            value = argv[++index];
+        } else if (argument.rfind("--backend=", 0) == 0) {
+            if (backendOptionSpecified) {
+                std::cerr << "--backend may only be specified once.\n";
+                return 2;
+            }
+            backendOptionSpecified = true;
+            value = argument.substr(10);
+        } else {
+            std::cerr << "Unknown argument: " << argument << "\n";
+            printHelp();
+            return 2;
+        }
+
+        if (value != "auto" && value != "wayland" && value != "x11") {
+            std::cerr << "Invalid backend '" << value
+                      << "'. Choose auto, wayland or x11.\n";
+            return 2;
+        }
+        backend = value;
+    }
+
     if (component == "editor") {
+        if (backendOptionSpecified) {
+            std::cerr << "--backend is only available for the overlay.\n";
+            return 2;
+        }
         return handleEditor(action);
     }
     if (component == "overlay") {
-        return handleOverlay(action);
+        return handleOverlay(action, backend, backendOptionSpecified);
     }
 
     std::cerr << "Unknown component: " << component << "\n";

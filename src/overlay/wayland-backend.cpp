@@ -418,7 +418,7 @@ int runWaylandOverlay() {
             cppcrosshair::ipc::serveOne(
                 server, 0, [&](const std::string& command) -> std::string {
                     if (command == "STATUS" || command == "PING") {
-                        return std::string("OK running ") +
+                        return std::string("OK running backend=wayland ") +
                                (visible ? "visible" : "hidden");
                     }
 

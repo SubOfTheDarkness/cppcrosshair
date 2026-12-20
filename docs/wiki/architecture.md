@@ -32,13 +32,19 @@ The manager writes component logs to
 
 ## Overlay backends
 
-In a Wayland session, the overlay first tries the compositor's
+Backend selection is controlled by `cppcrosshair overlay start --backend
+auto|wayland|x11`. The default `auto` prefers native Wayland in a Wayland
+session and falls back to X11/XWayland when possible. Explicit `wayland` and
+`x11` selections are strict: startup fails if the requested backend is not
+available, rather than silently switching.
+
+In a Wayland session, the native backend uses the compositor's
 `wlr-layer-shell` protocol. It creates a transparent overlay-layer surface for
 each output, sets an empty input region so pointer events pass through, and
 draws the configured crosshair at each output's center.
 
-If the compositor does not advertise layer-shell and an X11 display is
-available, the process falls back to the X11 backend. The X11 backend uses an
+In `auto` mode, if the compositor does not advertise layer-shell and an X11
+display is available, the process falls back to the X11 backend. The X11 backend uses an
 override-redirect window, the Shape extension and an empty input region. This
 also covers XWayland sessions.
 
