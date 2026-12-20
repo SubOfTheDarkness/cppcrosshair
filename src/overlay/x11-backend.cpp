@@ -5,10 +5,41 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/extensions/shape.h>
+#include <X11/extensions/Xrender.h>
 #include <X11/xpm.h>
 
+#include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <unistd.h>
+
+namespace {
+
+unsigned int channelFromPixel(unsigned long pixel, unsigned long mask) {
+    if (mask == 0) return 0;
+    unsigned int shift = 0;
+    while (((mask >> shift) & 1UL) == 0UL) ++shift;
+    const unsigned long maximum = mask >> shift;
+    const unsigned long value = (pixel & mask) >> shift;
+    return static_cast<unsigned int>((value * 255UL + maximum / 2UL) / maximum);
+}
+
+unsigned long channelToPixel(unsigned int channel, unsigned long mask) {
+    if (mask == 0) return 0;
+    unsigned int shift = 0;
+    while (((mask >> shift) & 1UL) == 0UL) ++shift;
+    const unsigned long maximum = mask >> shift;
+    const unsigned long value =
+        (static_cast<unsigned long>(channel) * maximum + 127UL) / 255UL;
+    return (value << shift) & mask;
+}
+
+void releaseXpm(Display* display, Pixmap colorPixmap, Pixmap maskPixmap) {
+    if (colorPixmap) XFreePixmap(display, colorPixmap);
+    if (maskPixmap) XFreePixmap(display, maskPixmap);
+}
+
+} // namespace
 
 int runX11Overlay() {
     using cppcrosshair::ipc::Service;
@@ -60,8 +91,27 @@ int runX11Overlay() {
                       &width, &height, &dummyBorder, &dummyDepth) ||
         width == 0 || height == 0) {
         std::cerr << "The crosshair image has invalid dimensions.\n";
-        XFreePixmap(display, colorPixmap);
-        if (maskPixmap) XFreePixmap(display, maskPixmap);
+        releaseXpm(display, colorPixmap, maskPixmap);
+        XCloseDisplay(display);
+        return 1;
+    }
+
+    XVisualInfo visualInfo {};
+    bool hasArgbVisual =
+        XMatchVisualInfo(display, screen, 32, TrueColor, &visualInfo) != 0;
+    XRenderPictFormat* argbFormat = nullptr;
+    if (hasArgbVisual) {
+        argbFormat = XRenderFindVisualFormat(display, visualInfo.visual);
+        hasArgbVisual = argbFormat &&
+                        argbFormat->type == PictTypeDirect &&
+                        argbFormat->direct.alphaMask != 0;
+    }
+
+    if (!hasArgbVisual &&
+        !XMatchVisualInfo(display, screen, DefaultDepth(display, screen),
+                          TrueColor, &visualInfo)) {
+        std::cerr << "Cannot find a compatible X11 visual.\n";
+        releaseXpm(display, colorPixmap, maskPixmap);
         XCloseDisplay(display);
         return 1;
     }
@@ -72,17 +122,28 @@ int runX11Overlay() {
                   + config.offsetY;
 
     XSetWindowAttributes attributes {};
-    attributes.background_pixmap = colorPixmap;
+    attributes.colormap = XCreateColormap(
+        display, root, visualInfo.visual, AllocNone);
+    attributes.background_pixel = 0;
+    attributes.border_pixel = 0;
     attributes.override_redirect = True;
+
+    if (!attributes.colormap) {
+        std::cerr << "Cannot create an X11 colormap.\n";
+        releaseXpm(display, colorPixmap, maskPixmap);
+        XCloseDisplay(display);
+        return 1;
+    }
 
     const Window window = XCreateWindow(
         display, root, x, y, width, height, 0,
-        CopyFromParent, InputOutput, CopyFromParent,
-        CWBackPixmap | CWOverrideRedirect, &attributes);
+        visualInfo.depth, InputOutput, visualInfo.visual,
+        CWColormap | CWBackPixel | CWBorderPixel | CWOverrideRedirect,
+        &attributes);
     if (window == 0) {
         std::cerr << "Cannot create the X11 overlay window.\n";
-        XFreePixmap(display, colorPixmap);
-        if (maskPixmap) XFreePixmap(display, maskPixmap);
+        XFreeColormap(display, attributes.colormap);
+        releaseXpm(display, colorPixmap, maskPixmap);
         XCloseDisplay(display);
         return 1;
     }
@@ -95,13 +156,126 @@ int runX11Overlay() {
         XFree(classHint);
     }
 
-    // ShapeBounding clips fully transparent XPM pixels without relying on an
-    // implementation-specific 32-bit ARGB visual.
-    if (maskPixmap) {
-        XShapeCombineMask(display, window, ShapeBounding, 0, 0, maskPixmap, ShapeSet);
+    if (hasArgbVisual) {
+        XImage* colorImage = XGetImage(
+            display, colorPixmap, 0, 0, width, height, AllPlanes, ZPixmap);
+        XImage* maskImage = maskPixmap
+            ? XGetImage(display, maskPixmap, 0, 0, width, height, AllPlanes, ZPixmap)
+            : nullptr;
+
+        if (!colorImage || (maskPixmap && !maskImage)) {
+            std::cerr << "Cannot read the crosshair image pixels.\n";
+            if (colorImage) XDestroyImage(colorImage);
+            if (maskImage) XDestroyImage(maskImage);
+            XDestroyWindow(display, window);
+            XFreeColormap(display, attributes.colormap);
+            releaseXpm(display, colorPixmap, maskPixmap);
+            XCloseDisplay(display);
+            return 1;
+        }
+
+        XImage* argbImage = XCreateImage(
+            display, visualInfo.visual, visualInfo.depth, ZPixmap,
+            0, nullptr, width, height, 32, 0);
+        if (!argbImage) {
+            std::cerr << "Cannot create the transparent X11 image.\n";
+            XDestroyImage(colorImage);
+            if (maskImage) XDestroyImage(maskImage);
+            XDestroyWindow(display, window);
+            XFreeColormap(display, attributes.colormap);
+            releaseXpm(display, colorPixmap, maskPixmap);
+            XCloseDisplay(display);
+            return 1;
+        }
+
+        argbImage->data = static_cast<char*>(
+            std::calloc(static_cast<std::size_t>(height),
+                        static_cast<std::size_t>(argbImage->bytes_per_line)));
+        if (!argbImage->data) {
+            std::cerr << "Cannot allocate the transparent X11 image buffer.\n";
+            XDestroyImage(argbImage);
+            XDestroyImage(colorImage);
+            if (maskImage) XDestroyImage(maskImage);
+            XDestroyWindow(display, window);
+            XFreeColormap(display, attributes.colormap);
+            releaseXpm(display, colorPixmap, maskPixmap);
+            XCloseDisplay(display);
+            return 1;
+        }
+
+        const Visual* sourceVisual = DefaultVisual(display, screen);
+        const unsigned long alphaMask =
+            static_cast<unsigned long>(argbFormat->direct.alphaMask)
+            << argbFormat->direct.alpha;
+
+        for (unsigned int py = 0; py < height; ++py) {
+            for (unsigned int px = 0; px < width; ++px) {
+                if (maskImage && XGetPixel(maskImage, px, py) == 0) {
+                    XPutPixel(argbImage, px, py, 0);
+                    continue;
+                }
+
+                const unsigned long sourcePixel = XGetPixel(colorImage, px, py);
+                const unsigned int red =
+                    channelFromPixel(sourcePixel, sourceVisual->red_mask);
+                const unsigned int green =
+                    channelFromPixel(sourcePixel, sourceVisual->green_mask);
+                const unsigned int blue =
+                    channelFromPixel(sourcePixel, sourceVisual->blue_mask);
+
+                const unsigned long argbPixel =
+                    alphaMask |
+                    channelToPixel(red, visualInfo.red_mask) |
+                    channelToPixel(green, visualInfo.green_mask) |
+                    channelToPixel(blue, visualInfo.blue_mask);
+                XPutPixel(argbImage, px, py, argbPixel);
+            }
+        }
+
+        XDestroyImage(colorImage);
+        if (maskImage) XDestroyImage(maskImage);
+
+        const Pixmap argbPixmap = XCreatePixmap(
+            display, window, width, height, visualInfo.depth);
+        if (!argbPixmap) {
+            std::cerr << "Cannot create the transparent X11 pixmap.\n";
+            XDestroyImage(argbImage);
+            XDestroyWindow(display, window);
+            XFreeColormap(display, attributes.colormap);
+            releaseXpm(display, colorPixmap, maskPixmap);
+            XCloseDisplay(display);
+            return 1;
+        }
+
+        GC graphicsContext = XCreateGC(display, argbPixmap, 0, nullptr);
+        if (!graphicsContext) {
+            std::cerr << "Cannot create the X11 graphics context.\n";
+            XFreePixmap(display, argbPixmap);
+            XDestroyImage(argbImage);
+            XDestroyWindow(display, window);
+            XFreeColormap(display, attributes.colormap);
+            releaseXpm(display, colorPixmap, maskPixmap);
+            XCloseDisplay(display);
+            return 1;
+        }
+
+        XPutImage(display, argbPixmap, graphicsContext, argbImage,
+                  0, 0, 0, 0, width, height);
+        XSetWindowBackgroundPixmap(display, window, argbPixmap);
+
+        XFreeGC(display, graphicsContext);
+        XFreePixmap(display, argbPixmap);
+        XDestroyImage(argbImage);
+    } else {
+        // Keep a ShapeBounding fallback for X servers without an ARGB visual.
+        XSetWindowBackgroundPixmap(display, window, colorPixmap);
+        if (maskPixmap) {
+            XShapeCombineMask(
+                display, window, ShapeBounding, 0, 0, maskPixmap, ShapeSet);
+        }
     }
 
-    // An empty ShapeInput region makes the entire overlay click-through.
+    // The overlay must never intercept mouse input, regardless of visual mode.
     Region emptyInputRegion = XCreateRegion();
     XShapeCombineRegion(
         display, window, ShapeInput, 0, 0, emptyInputRegion, ShapeSet);
@@ -110,13 +284,13 @@ int runX11Overlay() {
     XMapWindow(display, window);
     XFlush(display);
 
-    XFreePixmap(display, colorPixmap);
-    if (maskPixmap) XFreePixmap(display, maskPixmap);
+    releaseXpm(display, colorPixmap, maskPixmap);
 
     const int server = cppcrosshair::ipc::createServer(Service::Overlay);
     if (server < 0) {
         std::cerr << "Cannot create the overlay control socket.\n";
         XDestroyWindow(display, window);
+        XFreeColormap(display, attributes.colormap);
         XCloseDisplay(display);
         return 1;
     }
@@ -156,6 +330,7 @@ int runX11Overlay() {
 
     cppcrosshair::ipc::closeServer(Service::Overlay, server);
     XDestroyWindow(display, window);
+    XFreeColormap(display, attributes.colormap);
     XCloseDisplay(display);
     return 0;
 }
