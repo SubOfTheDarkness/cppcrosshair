@@ -2,6 +2,7 @@
 #include "ui_overlay_editor_window.h"
 #include "config.hpp"
 #include "i18n.hpp"
+#include "ipc.hpp"
 #include "terminal-about-dialog.h"
 #include "pixel-canvas.h"
 #include "icon.xpm"
@@ -74,6 +75,10 @@ EditorWindow::EditorWindow(QWidget* parent)
                     cppcrosshair::i18n::installTranslations(
                         *application, config.language);
                 }
+                std::string response;
+                cppcrosshair::ipc::request(
+                    cppcrosshair::ipc::Service::Overlay,
+                    "RELOAD_LANGUAGE", response);
             });
     updateWindowTitle();
     loadXpmFile();
