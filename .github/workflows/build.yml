@@ -69,6 +69,25 @@ jobs:
       - name: Build all components
         run: cmake --build build --parallel 2
 
+      - name: Verify ID-based translation catalogue format
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          for path in (Path("translations/cppcrosshair_en.ts"), Path("translations/cppcrosshair_ru.ts")):
+              root = ET.parse(path).getroot()
+              contexts = root.findall("context")
+              if len(contexts) != 1 or (contexts[0].findtext("name") or "") != "":
+                  raise SystemExit(f"{path}: ID-based messages must use one empty TS context")
+              messages = contexts[0].findall("message")
+              if not messages or any(not message.get("id") for message in messages):
+                  raise SystemExit(f"{path}: every translation message must have a stable ID")
+              if any(message.find("translation") is None for message in messages):
+                  raise SystemExit(f"{path}: a message is missing its translation element")
+              print(f"{path}: {len(messages)} ID-based messages")
+          PY
+
       - name: Verify editor UI uses explicit translation IDs
         run: |
           grep -F 'void EditorWindow::retranslateUi()' src/editor/editor-window.cpp
