@@ -1,4 +1,4 @@
-#include "pixel_canvas.h"
+#include "pixel-canvas.h"
 #include <QPainter>
 #include <QMouseEvent>
 
