@@ -34,10 +34,10 @@ public:
 
     static QString stateDirectory() {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
-        const QString base =
+        const QString genericStateBase =
             QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation);
-        if (!base.isEmpty()) {
-            return QDir(base).filePath(QStringLiteral("cppcrosshair"));
+        if (!genericStateBase.isEmpty()) {
+            return QDir(genericStateBase).filePath(QStringLiteral("cppcrosshair"));
         }
 #endif
 

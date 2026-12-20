@@ -36,7 +36,16 @@ bool validBackend(const std::string& backend) {
 }
 
 void printUsage() {
-    std::cerr << cppcrosshair::i18n::text("overlay.usage") << "\n";
+    std::string usage = cppcrosshair::i18n::text("overlay.usage");
+#if CPP_CROSSHAIR_HAS_WINDOWS
+    const std::string linuxBackends = "auto|wayland|x11";
+    const std::string windowsBackends = "auto|win32";
+    const auto backendList = usage.find(linuxBackends);
+    if (backendList != std::string::npos) {
+        usage.replace(backendList, linuxBackends.size(), windowsBackends);
+    }
+#endif
+    std::cerr << usage << "\n";
 }
 
 #if !CPP_CROSSHAIR_HAS_X11 || !CPP_CROSSHAIR_HAS_WAYLAND || !CPP_CROSSHAIR_HAS_WINDOWS

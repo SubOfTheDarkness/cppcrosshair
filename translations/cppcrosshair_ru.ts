@@ -279,7 +279,7 @@ Commands:
   log -f      Follow new log entries
 
 Options for start, restart, show and toggle:
-  --backend auto|wayland|x11|win32  Select rendering backend
+  --backend auto|wayland|x11  Select rendering backend
   -h, --help                  Show this help
 
 The default backend is auto: native Wayland first, then X11/XWayland.
@@ -300,10 +300,10 @@ Log help: 'cppcrosshair overlay log --help'.</source>
   log -f      Следить за новыми записями журнала
 
 Параметры для start, restart, show и toggle:
-  --backend auto|wayland|x11|win32  Выбрать бэкенд отображения
+  --backend auto|wayland|x11  Выбрать бэкенд отображения
   -h, --help                  Показать эту справку
 
-По умолчанию используется auto: Win32 в Windows; в Linux сначала нативный Wayland, затем X11/XWayland.
+По умолчанию используется auto: используется нативный бэкенд, доступный на этой платформе.
 При явном выборе бэкенда автоматического переключения на другой бэкенд нет.
 Справка по журналу: 'cppcrosshair overlay log --help'.</translation>
     </message>
@@ -590,8 +590,8 @@ Without an argument, show the current language setting.</source>
         <translation>Оверлей</translation>
     </message>
     <message id="overlay.usage">
-        <source>Usage: cppcrosshair-overlay [--backend auto|wayland|x11|win32]</source>
-        <translation>Использование: cppcrosshair-overlay [--backend auto|wayland|x11|win32]</translation>
+        <source>Usage: cppcrosshair-overlay [--backend auto|wayland|x11]</source>
+        <translation>Использование: cppcrosshair-overlay [--backend auto|wayland|x11]</translation>
     </message>
     <message id="overlay.backend_not_built">
         <source>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</source>

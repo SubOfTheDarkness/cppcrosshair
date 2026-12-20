@@ -107,7 +107,7 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("cli.help.compiled_backends");
     //% "Usage: cppcrosshair editor <command>\n\nCommands:\n  start       Start the editor or raise its existing window\n  stop        Stop the editor\n  restart     Restart the editor\n  status      Show editor status\n  switch      Toggle editor start/stop\n  log         Print the editor log\n  log -f      Follow new log entries\n\nOptions:\n  -h, --help  Show this help\n\nLog help: 'cppcrosshair editor log --help'."
     (void)qtTrId("cli.help.editor");
-    //% "Usage: cppcrosshair overlay <command> [options]\n\nCommands:\n  start       Start the overlay\n  stop        Stop the overlay\n  restart     Restart the overlay\n  status      Show overlay status and active backend\n  show        Show the overlay, starting it if needed\n  hide        Hide the overlay\n  toggle      Toggle overlay visibility\n  switch      Toggle overlay start/stop\n  log         Print the overlay log\n  log -f      Follow new log entries\n\nOptions for start, restart, show and toggle:\n  --backend auto|wayland|x11|win32  Select rendering backend\n  -h, --help                  Show this help\n\nThe default backend is auto: Win32 on Windows; native Wayland first, then X11/XWayland on Linux.\nAn explicitly selected backend does not silently fall back.\nLog help: 'cppcrosshair overlay log --help'."
+    //% "Usage: cppcrosshair overlay <command> [options]\n\nCommands:\n  start       Start the overlay\n  stop        Stop the overlay\n  restart     Restart the overlay\n  status      Show overlay status and active backend\n  show        Show the overlay, starting it if needed\n  hide        Hide the overlay\n  toggle      Toggle overlay visibility\n  switch      Toggle overlay start/stop\n  log         Print the overlay log\n  log -f      Follow new log entries\n\nOptions for start, restart, show and toggle:\n  --backend auto|wayland|x11  Select rendering backend\n  -h, --help                  Show this help\n\nThe default backend is auto: use the native backend available on this platform.\nAn explicitly selected backend does not silently fall back.\nLog help: 'cppcrosshair overlay log --help'."
     (void)qtTrId("cli.help.overlay");
     //% "Usage: cppcrosshair %1 log [--follow|-f]\n\nWithout options, print the complete current log.\nWith --follow or -f, print the last 10 lines and wait for new entries.\nStop following with Ctrl+C."
     (void)qtTrId("cli.help.log");
@@ -245,7 +245,7 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("cli.component.editor");
     //% "Overlay"
     (void)qtTrId("cli.component.overlay");
-    //% "Usage: cppcrosshair-overlay [--backend auto|wayland|x11|win32]"
+    //% "Usage: cppcrosshair-overlay [--backend auto|wayland|x11]"
     (void)qtTrId("overlay.usage");
     //% "The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON."
     (void)qtTrId("overlay.backend_not_built");

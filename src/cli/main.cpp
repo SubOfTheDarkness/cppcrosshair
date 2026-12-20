@@ -84,7 +84,16 @@ void printEditorHelp() {
 }
 
 void printOverlayHelp() {
-    std::cout << cppcrosshair::i18n::text("cli.help.overlay") << "\n";
+    std::string help = cppcrosshair::i18n::text("cli.help.overlay");
+#if CPP_CROSSHAIR_HAS_WINDOWS
+    const std::string linuxBackends = "auto|wayland|x11";
+    const std::string windowsBackends = "auto|win32";
+    const auto backendList = help.find(linuxBackends);
+    if (backendList != std::string::npos) {
+        help.replace(backendList, linuxBackends.size(), windowsBackends);
+    }
+#endif
+    std::cout << help << "\n";
 }
 
 void printLogHelp(Service service) {

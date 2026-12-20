@@ -44,7 +44,9 @@ inline Config loadConfig() {
     settings.setFallbacksEnabled(false);
 
     const QString language =
-        settings.value(QStringLiteral("language"), QStringLiteral("system")).toString();
+        settings.value(QStringLiteral("General/language"),
+                       settings.value(QStringLiteral("language"),
+                                      QStringLiteral("system"))).toString();
     if (language == QStringLiteral("system") ||
         language == QStringLiteral("en") ||
         language == QStringLiteral("ru")) {
@@ -87,7 +89,9 @@ inline bool saveConfig(const Config& config) {
 
     QSettings settings(filePath, QSettings::IniFormat);
     settings.setFallbacksEnabled(false);
+    settings.beginGroup(QStringLiteral("General"));
     settings.setValue(QStringLiteral("language"), fromUtf8(config.language));
+    settings.endGroup();
     settings.setValue(
         QStringLiteral("Overlay/xpm_path"),
         QDir::fromNativeSeparators(fromUtf8(config.xpmPath)));
