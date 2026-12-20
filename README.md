@@ -1,144 +1,96 @@
 # CppCrosshair
 
-CppCrosshair is a Linux pixel-art crosshair editor and transparent, click-through overlay.
+CppCrosshair is a Linux pixel-art crosshair editor and a transparent, click-through screen overlay.
 
-## Build
+## What it does
 
-Build dependencies:
+Create or import a crosshair in the graphical editor, save it as an XPM image, and display it in the center of your screen. The overlay is transparent to mouse input, so it does not interfere with clicking or aiming.
 
-- CMake 3.18 or newer
-- C and C++17 compilers
-- Qt 6 Core, Gui and Widgets
-- Qt 6 LinguistTools (build-time translation tools)
-- At least one overlay backend's development dependencies:
-  - X11: X11, Xext, Xpm and Xrender
-  - Wayland: Wayland client library and `wayland-scanner`
+## Features
 
-The project version is stored in the root `VERSION` file and is read by CMake.
+- Pixel-art crosshair editor with XPM import and export.
+- Transparent overlay with mouse input pass-through.
+- Native Wayland ({tick}wlr-layer-shell{tick}) and X11/XWayland rendering backends.
+- CLI controls for the editor and overlay.
+- Automatic backend selection, with an option to choose one explicitly.
+- English and Russian interface translations.
 
-Build and install with both backends (the default):
+## Releases
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-sudo cmake --install build
-```
+Published binary packages are available on the [GitHub Releases page](https://github.com/SubOfTheDarkness/cppcrosshair-qt/releases).
 
-Build only the X11 backend:
+The latest published release is {tick}v1.0.0{tick} (August 2026), published under the historical package name {tick}cppcrosshair-toolkit{tick}. It predates the current {tick}2.0.0{tick} source tree. For the current code, build from source using the instructions below.
 
-```sh
-cmake -S . -B build-x11 \\
-  -DCPPCROSSHAIR_ENABLE_X11=ON \\
-  -DCPPCROSSHAIR_ENABLE_WAYLAND=OFF
-cmake --build build-x11
-```
+## Build and installation
 
-Build only the Wayland backend:
+### Dependencies
 
-```sh
-cmake -S . -B build-wayland \\
-  -DCPPCROSSHAIR_ENABLE_X11=OFF \\
-  -DCPPCROSSHAIR_ENABLE_WAYLAND=ON
-cmake --build build-wayland
-```
+A build with both overlay backends enabled requires:
 
-At least one backend must be enabled. CMake does not search for or link dependencies of a disabled backend, and the corresponding source files and Wayland protocol generation are omitted.
+- CMake 3.18 or newer and a C++17 compiler.
+- Qt 6 Core, Gui, Widgets and LinguistTools.
+- X11 development libraries: X11, Xext, Xpm and Xrender.
+- Wayland client library and {tick}wayland-scanner{tick}.
 
-On Arch Linux, install the full build and runtime dependencies with:
+At least one overlay backend must be enabled. The Wayland protocol XML files are included in the repository, so {tick}wayland-protocols{tick} is not required.
+
+### Arch Linux
+
+Install the dependencies:
 
 ```sh
-sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-tools \\
+sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-tools \
   libx11 libxext libxpm libxrender wayland
 ```
 
-The vendored protocol XML files mean that `wayland-protocols` is not required.
+Build and install the package using the included {tick}PKGBUILD{tick}:
 
-## Run
+```sh
+git clone --branch develop https://github.com/SubOfTheDarkness/cppcrosshair-qt.git
+cd cppcrosshair-qt
+makepkg -si
+```
 
-Open the editor:
+### Other distributions: build with CMake
+
+Install the equivalent development packages for your distribution, then run:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+sudo cmake --install build
+```
+
+The default build enables both backends. See the [installation and build guide](docs/wiki/installation.md) for single-backend builds and further details.
+
+## Quick start
+
+Launch the editor and create or import a crosshair:
 
 ```sh
 cppcrosshair editor start
-cppcrosshair editor switch
 ```
 
-Start the overlay and control its visibility:
+Start the overlay:
 
 ```sh
 cppcrosshair overlay start
-cppcrosshair overlay start --backend wayland
-cppcrosshair overlay restart --backend x11
-cppcrosshair overlay hide
-cppcrosshair overlay show
+```
+
+Toggle its visibility, check the selected backend, or restart it after changing the crosshair:
+
+```sh
 cppcrosshair overlay toggle
-cppcrosshair overlay switch
-cppcrosshair overlay stop
+cppcrosshair overlay status
+cppcrosshair overlay restart
 ```
 
-Use `cppcrosshair --help` for top-level commands, or
-`cppcrosshair editor --help` and `cppcrosshair overlay --help` for
-component-specific help.
+Use {tick}cppcrosshair --help{tick}, {tick}cppcrosshair editor --help{tick} and {tick}cppcrosshair overlay --help{tick} for command reference.
 
-By default the overlay selects a backend automatically: native Wayland through
-`wlr-layer-shell` when available, otherwise X11/XWayland when `DISPLAY` is
-available. Auto-selection only considers backends compiled into the binary.
-You can force a backend with `--backend auto|wayland|x11` on
-`start`, `restart`, `show` or `toggle`. An explicitly selected backend
-never silently falls back to another one. Requesting a backend that was not
-built into the package produces an immediate CLI error.
+The [full user guide](docs/wiki/user-guide.md) covers the editor, overlay controls and everyday workflows. Browse the [project wiki](docs/wiki/index.md) for configuration, compositor integration, troubleshooting and technical documentation.
 
-Use `cppcrosshair overlay status` to see the active backend.
-The `switch` command starts a stopped component or stops a running one;
-`overlay toggle` remains a visibility-only toggle.
+## AI-assisted development
 
-## Logs
+CppCrosshair is a human-directed, AI-assisted project.
 
-Print the current log or follow new entries with:
-
-```sh
-cppcrosshair editor log
-cppcrosshair editor log --follow
-cppcrosshair overlay log
-cppcrosshair overlay log -f
-```
-
-A component's log is reset whenever a new process starts. Logs are stored in
-`$XDG_STATE_HOME/cppcrosshair/`, or `~/.local/state/cppcrosshair/` when
-`XDG_STATE_HOME` is unset.
-
-## Language
-
-Change the interface language from the CLI:
-
-```sh
-cppcrosshair language
-cppcrosshair language ru
-cppcrosshair language en
-cppcrosshair language system
-```
-
-The editor offers the same selector in its Settings tab. The selected value is
-stored in `config.ini` as `language = system|en|ru`. The `system` setting uses
-Russian on Russian system locales and English otherwise. A change is also sent
-to already running editor and overlay processes.
-
-The ID-based Qt Linguist catalogs are maintained in `translations/`. Build
-dependencies include Qt LinguistTools (`qt6-tools` on Arch Linux and
-`qt6-tools-dev` on Debian 12).
-
-The command reference is installed as `man cppcrosshair`; the Russian manual
-is installed in the Russian man-page locale.
-
-## Release builds
-
-Maintainer-only release packaging tools are in `dev-tools/`. They use a
-Debian 12 Docker image to build the application once, then create DEB, RPM and
-Arch packages with nFPM and an AppImage with linuxdeploy. These tools do not
-replace the normal CMake or PKGBUILD build instructions above.
-
-See [dev-tools/README.md](dev-tools/README.md) for the release workflow.
-
-## Documentation
-
-The [project wiki](docs/wiki/index.md) explains the architecture, configuration
-file, CLI and compositor integration.
+The project concept, design goals, behavior specification, and architectural decisions were defined by the project author. The implementation, including the C++ application, build system, translations, and documentation, was developed primarily with the assistance of OpenAI ChatGPT.
