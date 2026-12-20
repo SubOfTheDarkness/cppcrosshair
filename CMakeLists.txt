@@ -55,9 +55,13 @@ else()
     set(CPP_CROSSHAIR_HAS_WAYLAND 0)
 endif()
 
-set(CPP_CROSSHAIR_LIBEXECDIR_REL "${CMAKE_INSTALL_LIBEXECDIR}/cppcrosshair")
+if(WIN32)
+    set(CPP_CROSSHAIR_LIBEXECDIR_REL "${CMAKE_INSTALL_BINDIR}")
+else()
+    set(CPP_CROSSHAIR_LIBEXECDIR_REL "${CMAKE_INSTALL_LIBEXECDIR}/cppcrosshair")
+endif()
 
-add_executable(cppcrosshair src/cli/main.cpp)
+qt_add_executable(cppcrosshair src/cli/main.cpp)
 target_include_directories(cppcrosshair PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/common")
 target_compile_definitions(cppcrosshair PRIVATE
     CPP_CROSSHAIR_VERSION="${PROJECT_VERSION}"
@@ -116,7 +120,7 @@ if(CPPCROSSHAIR_ENABLE_WAYLAND)
     list(APPEND OVERLAY_LIBRARIES Qt6::Gui PkgConfig::WAYLAND_CLIENT)
 endif()
 
-add_executable(cppcrosshair-overlay ${OVERLAY_SOURCES})
+qt_add_executable(cppcrosshair-overlay ${OVERLAY_SOURCES})
 target_include_directories(cppcrosshair-overlay PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/overlay"
@@ -131,7 +135,7 @@ target_compile_definitions(cppcrosshair-overlay PRIVATE
 )
 target_compile_options(cppcrosshair-overlay PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(cppcrosshair-editor
+qt_add_executable(cppcrosshair-editor
     src/editor/editor-main.cpp
     src/editor/editor-window.h
     src/editor/editor-window.cpp
@@ -203,18 +207,15 @@ install(TARGETS cppcrosshair
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT app)
 install(TARGETS cppcrosshair-overlay cppcrosshair-editor
     RUNTIME DESTINATION "${CPP_CROSSHAIR_LIBEXECDIR_REL}" COMPONENT app)
+install(FILES LICENSE
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cppcrosshair" COMPONENT app)
+
+if(NOT WIN32)
 install(FILES cppcrosshair.desktop
     DESTINATION "${CMAKE_INSTALL_DATADIR}/applications" COMPONENT app)
 install(FILES icon.png
     DESTINATION "${CMAKE_INSTALL_DATADIR}/pixmaps"
     RENAME cppcrosshair.png COMPONENT app)
-install(FILES LICENSE
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cppcrosshair" COMPONENT app)
-install(FILES docs/man/man1/cppcrosshair.1
-    DESTINATION "${CMAKE_INSTALL_MANDIR}/man1" COMPONENT app)
-install(FILES docs/man/ru/man1/cppcrosshair.1
-    DESTINATION "${CMAKE_INSTALL_MANDIR}/ru/man1" COMPONENT app)
-
 set(CPACK_PACKAGE_NAME "cppcrosshair")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_RELEASE "1")
@@ -245,3 +246,4 @@ set(CPACK_STRIP_FILES TRUE)
 set(CPACK_DEB_COMPONENT_INSTALL ON)
 set(CPACK_COMPONENTS_ALL app)
 include(CPack)
+endif()
