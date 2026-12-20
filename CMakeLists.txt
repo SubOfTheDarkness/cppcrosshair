@@ -40,7 +40,7 @@ else()
         "CppCrosshair Wayland backend is disabled. '--backend wayland' will be unavailable.")
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets LinguistTools)
 find_package(Threads REQUIRED)
 
 if(CPPCROSSHAIR_ENABLE_X11)
@@ -66,11 +66,12 @@ target_compile_definitions(cppcrosshair PRIVATE
     CPP_CROSSHAIR_HAS_WAYLAND=${CPP_CROSSHAIR_HAS_WAYLAND}
 )
 target_compile_options(cppcrosshair PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(cppcrosshair PRIVATE Qt6::Core)
 
 set(OVERLAY_SOURCES
     src/overlay/overlay-main.cpp
 )
-set(OVERLAY_LIBRARIES)
+set(OVERLAY_LIBRARIES Qt6::Core)
 
 if(CPPCROSSHAIR_ENABLE_X11)
     list(APPEND OVERLAY_SOURCES src/overlay/x11-backend.cpp)
@@ -154,8 +155,35 @@ set_target_properties(cppcrosshair-editor PROPERTIES
     AUTOMOC ON
     AUTOUIC ON
     AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/src/editor"
+    AUTOUIC_OPTIONS --idbased
 )
 target_compile_options(cppcrosshair-editor PRIVATE -Wall -Wextra -Wpedantic)
+
+set(CPPCROSSHAIR_TRANSLATION_TS_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/cppcrosshair_en.ts"
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/cppcrosshair_ru.ts"
+)
+set_source_files_properties(${CPPCROSSHAIR_TRANSLATION_TS_FILES}
+    PROPERTIES OUTPUT_LOCATION "${CMAKE_CURRENT_BINARY_DIR}/translations")
+qt_add_translations(cppcrosshair
+    TS_FILES ${CPPCROSSHAIR_TRANSLATION_TS_FILES}
+    SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/common/translation-ids.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/editor/overlay_editor_window.ui"
+    RESOURCE_PREFIX "/cppcrosshair/i18n"
+    QM_FILES_OUTPUT_VARIABLE CPPCROSSHAIR_QM_FILES
+    LRELEASE_OPTIONS "-idbased"
+)
+qt_add_resources(cppcrosshair-overlay "overlay_translations"
+    PREFIX "/cppcrosshair/i18n"
+    FILES ${CPPCROSSHAIR_QM_FILES}
+)
+qt_add_resources(cppcrosshair-editor "editor_translations"
+    PREFIX "/cppcrosshair/i18n"
+    FILES ${CPPCROSSHAIR_QM_FILES}
+)
+add_dependencies(cppcrosshair-overlay release_translations)
+add_dependencies(cppcrosshair-editor release_translations)
 
 install(TARGETS cppcrosshair
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT app)
@@ -168,6 +196,10 @@ install(FILES icon.png
     RENAME cppcrosshair.png COMPONENT app)
 install(FILES LICENSE
     DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cppcrosshair" COMPONENT app)
+install(FILES docs/man/man1/cppcrosshair.1
+    DESTINATION "${CMAKE_INSTALL_MANDIR}/man1" COMPONENT app)
+install(FILES docs/man/ru/man1/cppcrosshair.1
+    DESTINATION "${CMAKE_INSTALL_MANDIR}/ru/man1" COMPONENT app)
 
 set(CPACK_PACKAGE_NAME "cppcrosshair")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
