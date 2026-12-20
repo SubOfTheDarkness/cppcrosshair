@@ -147,8 +147,8 @@ pid_t spawnComponent(Service service, const std::string& backend = "auto") {
     return child;
 }
 
-bool queryStatus(Service service, std::string& response) {
-    return cppcrosshair::ipc::request(service, "STATUS", response) &&
+bool queryStatus(Service service, std::string& response, int timeoutMs = 1200) {
+    return cppcrosshair::ipc::request(service, "STATUS", response, timeoutMs) &&
            response.rfind("OK", 0) == 0;
 }
 
@@ -209,17 +209,26 @@ bool ensureRunning(Service service, bool activateEditor = false,
 bool stopService(Service service) {
     std::string response;
     if (!cppcrosshair::ipc::request(service, "STOP", response)) {
-        return true;
+        // An already stopped component is success; an unresponsive one is not.
+        return !queryStatus(service, response, 150);
+    }
+
+    if (response.rfind("OK", 0) != 0) {
+        std::cerr << "The " << cppcrosshair::ipc::serviceName(service)
+                  << " rejected the stop request: " << response << "\n";
+        return false;
     }
 
     for (int attempt = 0; attempt < 40; ++attempt) {
-        if (!queryStatus(service, response)) {
-            break;
+        if (!queryStatus(service, response, 150)) {
+            return true;
         }
         usleep(25000);
     }
 
-    return true;
+    std::cerr << "The " << cppcrosshair::ipc::serviceName(service)
+              << " did not stop within the timeout.\n";
+    return false;
 }
 
 int showStatus(Service service, const char* label) {
@@ -243,13 +252,13 @@ int handleEditor(const std::string& action) {
     }
 
     if (action == "stop") {
-        stopService(Service::Editor);
+        if (!stopService(Service::Editor)) return 1;
         std::cout << "Editor stopped.\n";
         return 0;
     }
 
     if (action == "restart") {
-        stopService(Service::Editor);
+        if (!stopService(Service::Editor)) return 1;
         if (!ensureRunning(Service::Editor, true)) {
             return 1;
         }
@@ -283,13 +292,13 @@ int handleOverlay(const std::string& action, const std::string& backend,
     }
 
     if (action == "stop") {
-        stopService(Service::Overlay);
+        if (!stopService(Service::Overlay)) return 1;
         std::cout << "Overlay stopped.\n";
         return 0;
     }
 
     if (action == "restart") {
-        stopService(Service::Overlay);
+        if (!stopService(Service::Overlay)) return 1;
         if (!ensureRunning(Service::Overlay, false, backend)) {
             return 1;
         }
