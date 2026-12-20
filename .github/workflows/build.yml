@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.name }})
+    name: Build ($\{{ matrix.name }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -63,8 +63,8 @@ jobs:
           cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCPPCROSSHAIR_ENABLE_X11=${{ matrix.x11 }} \
-            -DCPPCROSSHAIR_ENABLE_WAYLAND=${{ matrix.wayland }}
+            -DCPPCROSSHAIR_ENABLE_X11=$\{{ matrix.x11 }} \
+            -DCPPCROSSHAIR_ENABLE_WAYLAND=$\{{ matrix.wayland }}
 
       - name: Build all components
         run: cmake --build build --parallel 2
@@ -84,7 +84,7 @@ jobs:
           [[ "$conflicts" == *"cppcrosshair-toolkit"* ]]
           [[ "$conflicts" == *"cppcrosshair-toolkit-git"* ]]
 
-          if [[ "${{ matrix.x11 }}" == "ON" ]]; then
+          if [[ "$\{{ matrix.x11 }}" == "ON" ]]; then
             [[ "$depends" == *"libx11-6"* ]]
             [[ "$depends" == *"libxrender1"* ]]
           else
@@ -92,7 +92,7 @@ jobs:
             [[ "$depends" != *"libxrender1"* ]]
           fi
 
-          if [[ "${{ matrix.wayland }}" == "ON" ]]; then
+          if [[ "$\{{ matrix.wayland }}" == "ON" ]]; then
             [[ "$depends" == *"libwayland-client0"* ]]
           else
             [[ "$depends" != *"libwayland-client0"* ]]
@@ -107,30 +107,107 @@ jobs:
           test -x "$stage/usr/libexec/cppcrosshair/cppcrosshair-editor"
           test -f "$stage/usr/share/licenses/cppcrosshair/LICENSE"
 
-      - name: Test CLI and compiled backend reporting
+      - name: Test CLI help, errors, logs and compiled backends
         env:
-          MATRIX_X11: ${{ matrix.x11 }}
-          MATRIX_WAYLAND: ${{ matrix.wayland }}
-          MISSING_BACKEND: ${{ matrix.missing_backend }}
+          MATRIX_X11: $\{{ matrix.x11 }}
+          MATRIX_WAYLAND: $\{{ matrix.wayland }}
+          MISSING_BACKEND: $\{{ matrix.missing_backend }}
         run: |
           manager="$RUNNER_TEMP/cppcrosshair-stage/usr/bin/cppcrosshair"
           overlay="$RUNNER_TEMP/cppcrosshair-stage/usr/libexec/cppcrosshair/cppcrosshair-overlay"
           version="$(tr -d '[:space:]' < VERSION)"
 
           test "$("$manager" --version)" = "CppCrosshair $version"
-          help="$("$manager" help)"
-          grep -F "Compiled overlay backends:" <<< "$help"
+
+          root_help="$("$manager" help)"
+          grep -F "Compiled overlay backends:" <<< "$root_help"
+          grep -F "editor <command>" <<< "$root_help"
+          grep -F "overlay <command>" <<< "$root_help"
+
+          editor_help="$("$manager" editor --help)"
+          grep -F "Usage: cppcrosshair editor <command>" <<< "$editor_help"
+          grep -F "log -f" <<< "$editor_help"
+          ! grep -F "Usage: cppcrosshair overlay" <<< "$editor_help"
+
+          overlay_help="$("$manager" help overlay)"
+          grep -F "Usage: cppcrosshair overlay <command>" <<< "$overlay_help"
+          grep -F -- "--backend auto|wayland|x11" <<< "$overlay_help"
+          ! grep -F "Usage: cppcrosshair editor" <<< "$overlay_help"
+
+          log_help="$("$manager" overlay log --help)"
+          grep -F "Usage: cppcrosshair overlay log [--follow|-f]" <<< "$log_help"
+
+          set +e
+          editor_error="$("$manager" editor strt 2>&1)"
+          editor_status=$?
+          overlay_error="$("$manager" overlay starrt 2>&1)"
+          overlay_status=$?
+          root_error="$("$manager" overaly 2>&1)"
+          root_status=$?
+          set -e
+
+          test "$editor_status" -eq 2
+          test "$overlay_status" -eq 2
+          test "$root_status" -eq 2
+          grep -F "Unknown editor command: 'strt'." <<< "$editor_error"
+          grep -F "cppcrosshair editor --help" <<< "$editor_error"
+          grep -F "Unknown overlay command: 'starrt'." <<< "$overlay_error"
+          grep -F "cppcrosshair overlay --help" <<< "$overlay_error"
+          grep -F "Unknown command: 'overaly'." <<< "$root_error"
+          grep -F "cppcrosshair --help" <<< "$root_error"
+          ! grep -F "Usage:" <<< "$editor_error"
+          ! grep -F "Usage:" <<< "$overlay_error"
+          ! grep -F "Usage:" <<< "$root_error"
+
+          export XDG_STATE_HOME="$RUNNER_TEMP/cppcrosshair-cli-state"
+          log_dir="$XDG_STATE_HOME/cppcrosshair"
+          mkdir -p "$log_dir"
+
+          set +e
+          missing_log="$("$manager" editor log 2>&1)"
+          missing_log_status=$?
+          set -e
+          test "$missing_log_status" -eq 1
+          grep -F "No editor log file exists" <<< "$missing_log"
+
+          printf 'editor-first-line\neditor-second-line\n' > "$log_dir/editor.log"
+          editor_log="$("$manager" editor log)"
+          grep -F "editor-first-line" <<< "$editor_log"
+          grep -F "editor-second-line" <<< "$editor_log"
+
+          printf 'overlay-existing-line\n' > "$log_dir/overlay.log"
+          follow_output="$RUNNER_TEMP/cppcrosshair-follow.log"
+          "$manager" overlay log --follow > "$follow_output" 2>&1 &
+          follow_pid=$!
+          sleep 0.2
+          printf 'overlay-live-line\n' >> "$log_dir/overlay.log"
+          sleep 0.2
+          kill "$follow_pid" 2>/dev/null || true
+          wait "$follow_pid" 2>/dev/null || true
+          grep -F "overlay-existing-line" "$follow_output"
+          grep -F "overlay-live-line" "$follow_output"
+
+          replace_output="$RUNNER_TEMP/cppcrosshair-follow-replace.log"
+          "$manager" editor log -f > "$replace_output" 2>&1 &
+          replace_pid=$!
+          sleep 0.2
+          rm "$log_dir/editor.log"
+          printf 'editor-new-process-line\n' > "$log_dir/editor.log"
+          sleep 0.2
+          kill "$replace_pid" 2>/dev/null || true
+          wait "$replace_pid" 2>/dev/null || true
+          grep -F "editor-new-process-line" "$replace_output"
 
           if [[ "$MATRIX_X11" == "ON" ]]; then
-            grep -F "X11" <<< "$help"
+            grep -F "X11" <<< "$root_help"
           else
-            ! grep -F "X11" <<< "$help"
+            ! grep -F "X11" <<< "$root_help"
           fi
 
           if [[ "$MATRIX_WAYLAND" == "ON" ]]; then
-            grep -F "Wayland" <<< "$help"
+            grep -F "Wayland" <<< "$root_help"
           else
-            ! grep -F "Wayland" <<< "$help"
+            ! grep -F "Wayland" <<< "$root_help"
           fi
 
           set +e
@@ -164,14 +241,14 @@ jobs:
 
       - name: Build DEB, RPM, Arch and AppImage in Debian 12 Docker
         env:
-          CPPCROSSHAIR_SKIP_TAG_CHECK: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          CPPCROSSHAIR_SKIP_TAG_CHECK: $\{{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
           CPPCROSSHAIR_PACKAGE_RELEASE: "1"
         run: bash dev-tools/build-release.sh
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: cppcrosshair-release-${{ github.ref_name }}
+          name: cppcrosshair-release-$\{{ github.ref_name }}
           path: dist/release-v*/**
           if-no-files-found: error
           retention-days: 14

@@ -9,12 +9,17 @@
 #include <QMetaObject>
 
 #include <atomic>
+#include <iostream>
 #include <thread>
 #include <sys/socket.h>
 #include <unistd.h>
 
 int main(int argc, char* argv[]) {
     using cppcrosshair::ipc::Service;
+
+    // Logs are redirected to a file by the manager; flush each message promptly.
+    std::cout.setf(std::ios::unitbuf);
+    std::cerr.setf(std::ios::unitbuf);
 
     QApplication app(argc, argv);
     QApplication::setApplicationName("CppCrosshair Editor");

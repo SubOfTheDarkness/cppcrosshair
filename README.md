@@ -11,58 +11,58 @@ Build dependencies:
 - Qt 6 Core, Gui and Widgets
 - At least one overlay backend's development dependencies:
   - X11: X11, Xext, Xpm and Xrender
-  - Wayland: Wayland client library and `wayland-scanner`
+  - Wayland: Wayland client library and \`wayland-scanner\`
 
-The project version is stored in the root `VERSION` file and is read by CMake.
+The project version is stored in the root \`VERSION\` file and is read by CMake.
 
 Build and install with both backends (the default):
 
-```sh
+\`\`\`sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 sudo cmake --install build
-```
+\`\`\`
 
 Build only the X11 backend:
 
-```sh
-cmake -S . -B build-x11 \
-  -DCPPCROSSHAIR_ENABLE_X11=ON \
+\`\`\`sh
+cmake -S . -B build-x11 \\
+  -DCPPCROSSHAIR_ENABLE_X11=ON \\
   -DCPPCROSSHAIR_ENABLE_WAYLAND=OFF
 cmake --build build-x11
-```
+\`\`\`
 
 Build only the Wayland backend:
 
-```sh
-cmake -S . -B build-wayland \
-  -DCPPCROSSHAIR_ENABLE_X11=OFF \
+\`\`\`sh
+cmake -S . -B build-wayland \\
+  -DCPPCROSSHAIR_ENABLE_X11=OFF \\
   -DCPPCROSSHAIR_ENABLE_WAYLAND=ON
 cmake --build build-wayland
-```
+\`\`\`
 
 At least one backend must be enabled. CMake does not search for or link dependencies of a disabled backend, and the corresponding source files and Wayland protocol generation are omitted.
 
 On Arch Linux, install the full build and runtime dependencies with:
 
-```sh
-sudo pacman -S --needed base-devel cmake pkgconf qt6-base \
+\`\`\`sh
+sudo pacman -S --needed base-devel cmake pkgconf qt6-base \\
   libx11 libxext libxpm libxrender wayland
-```
+\`\`\`
 
-The vendored protocol XML files mean that `wayland-protocols` is not required.
+The vendored protocol XML files mean that \`wayland-protocols\` is not required.
 
 ## Run
 
 Open the editor:
 
-```sh
+\`\`\`sh
 cppcrosshair editor start
-```
+\`\`\`
 
 Start the overlay and control its visibility:
 
-```sh
+\`\`\`sh
 cppcrosshair overlay start
 cppcrosshair overlay start --backend wayland
 cppcrosshair overlay restart --backend x11
@@ -70,23 +70,40 @@ cppcrosshair overlay hide
 cppcrosshair overlay show
 cppcrosshair overlay toggle
 cppcrosshair overlay stop
-```
+\`\`\`
 
-See `cppcrosshair help` for the complete command list and the backends compiled into the current build.
+Use \`cppcrosshair --help\` for top-level commands, or
+\`cppcrosshair editor --help\` and \`cppcrosshair overlay --help\` for
+component-specific help.
 
 By default the overlay selects a backend automatically: native Wayland through
-`wlr-layer-shell` when available, otherwise X11/XWayland when `DISPLAY` is
+\`wlr-layer-shell\` when available, otherwise X11/XWayland when \`DISPLAY\` is
 available. Auto-selection only considers backends compiled into the binary.
-You can force a backend with `--backend auto|wayland|x11` on
-`start`, `restart`, `show` or `toggle`. An explicitly selected backend
+You can force a backend with \`--backend auto|wayland|x11\` on
+\`start\`, \`restart\`, \`show\` or \`toggle\`. An explicitly selected backend
 never silently falls back to another one. Requesting a backend that was not
 built into the package produces an immediate CLI error.
 
-Use `cppcrosshair overlay status` to see the active backend.
+Use \`cppcrosshair overlay status\` to see the active backend.
+
+## Logs
+
+Print the current log or follow new entries with:
+
+\`\`\`sh
+cppcrosshair editor log
+cppcrosshair editor log --follow
+cppcrosshair overlay log
+cppcrosshair overlay log -f
+\`\`\`
+
+A component's log is reset whenever a new process starts. Logs are stored in
+\`$XDG_STATE_HOME/cppcrosshair/\`, or \`~/.local/state/cppcrosshair/\` when
+\`XDG_STATE_HOME\` is unset.
 
 ## Release builds
 
-Maintainer-only release packaging tools are in `dev-tools/`. They use a
+Maintainer-only release packaging tools are in \`dev-tools/\`. They use a
 Debian 12 Docker image to build the application once, then create DEB, RPM and
 Arch packages with nFPM and an AppImage with linuxdeploy. These tools do not
 replace the normal CMake or PKGBUILD build instructions above.

@@ -44,6 +44,10 @@ int backendNotBuilt(const char* backend) {
 int main(int argc, char* argv[]) {
     using cppcrosshair::ipc::Service;
 
+    // Logs are redirected to a file by the manager; flush each message promptly.
+    std::cout.setf(std::ios::unitbuf);
+    std::cerr.setf(std::ios::unitbuf);
+
     std::string backend = "auto";
     if (argc == 3 && std::string(argv[1]) == "--backend") {
         backend = argv[2];
