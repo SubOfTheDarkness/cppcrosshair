@@ -45,7 +45,7 @@ if [[ "${CPPCROSSHAIR_IN_CONTAINER:-0}" != "1" ]]; then
         -e CPPCROSSHAIR_PACKAGE_RELEASE="${CPPCROSSHAIR_PACKAGE_RELEASE:-1}" \
         -v "$ROOT_DIR:/workspace" \
         -w /workspace \
-        "$IMAGE" /workspace/dev-tools/build-release.sh
+        "$IMAGE" /bin/bash /workspace/dev-tools/build-release.sh
 fi
 
 if [[ "$(tr -d '[:space:]' < "$VERSION_FILE")" != "$VERSION" ]]; then
@@ -122,7 +122,7 @@ linuxdeploy-x86_64.AppImage \
     --output appimage
 
 echo "Checking package metadata and AppImage startup..."
-"$ROOT_DIR/dev-tools/test-release.sh" "$VERSION"
+bash "$ROOT_DIR/dev-tools/test-release.sh" "$VERSION"
 
 echo
 echo "Release artifacts:"
