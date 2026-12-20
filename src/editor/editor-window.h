@@ -25,6 +25,7 @@ protected:
 private:
     Ui::overlay_editor_window* ui;
     void setupPalette();
+    void retranslateUi();
     void updateWindowTitle();
     void loadXpmFile();
 };
