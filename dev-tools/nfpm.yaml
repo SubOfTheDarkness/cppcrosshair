@@ -1,0 +1,54 @@
+name: cppcrosshair
+arch: amd64
+platform: linux
+version: ${CPPCROSSHAIR_VERSION}
+release: ${CPPCROSSHAIR_PACKAGE_RELEASE}
+maintainer: "SubOfTheDarkness <204970490+SubOfTheDarkness@users.noreply.github.com>"
+description: "Pixel-art crosshair editor and transparent, click-through overlay"
+vendor: "SubOfTheDarkness"
+homepage: "https://github.com/SubOfTheDarkness/cppcrosshair-qt"
+license: "GPL-3.0-or-later"
+
+contents:
+  - src: build/release-stage/usr/bin/cppcrosshair
+    dst: /usr/bin/cppcrosshair
+  - src: build/release-stage/usr/libexec/cppcrosshair/cppcrosshair-overlay
+    dst: /usr/libexec/cppcrosshair/cppcrosshair-overlay
+  - src: build/release-stage/usr/libexec/cppcrosshair/cppcrosshair-editor
+    dst: /usr/libexec/cppcrosshair/cppcrosshair-editor
+  - src: build/release-stage/usr/share/applications/cppcrosshair.desktop
+    dst: /usr/share/applications/cppcrosshair.desktop
+  - src: build/release-stage/usr/share/pixmaps/cppcrosshair.png
+    dst: /usr/share/pixmaps/cppcrosshair.png
+  - src: LICENSE
+    dst: /usr/share/licenses/cppcrosshair/LICENSE
+
+overrides:
+  deb:
+    depends:
+      - libc6
+      - libqt6widgets6 (>= 6.0)
+      - libqt6gui6 (>= 6.0)
+      - libx11-6
+      - libxext6
+      - libxpm4
+      - libxrender1
+      - libwayland-client0
+  rpm:
+    depends:
+      - libQt6Core.so.6()(64bit)
+      - libQt6Gui.so.6()(64bit)
+      - libQt6Widgets.so.6()(64bit)
+      - libX11.so.6()(64bit)
+      - libXext.so.6()(64bit)
+      - libXpm.so.4()(64bit)
+      - libXrender.so.1()(64bit)
+      - libwayland-client.so.0()(64bit)
+  archlinux:
+    depends:
+      - qt6-base
+      - libx11
+      - libxext
+      - libxpm
+      - libxrender
+      - wayland
