@@ -1,6 +1,10 @@
 #include "editor-window.h"
 #include "ipc.hpp"
 
+#ifndef CPP_CROSSHAIR_VERSION
+#define CPP_CROSSHAIR_VERSION "2.0.0"
+#endif
+
 #include <QApplication>
 #include <QMetaObject>
 
@@ -14,7 +18,7 @@ int main(int argc, char* argv[]) {
 
     QApplication app(argc, argv);
     QApplication::setApplicationName("CppCrosshair Editor");
-    QApplication::setApplicationVersion("2.0.0");
+    QApplication::setApplicationVersion(CPPCROSSHAIR_VERSION);
 
     cppcrosshair::ipc::InstanceLock instanceLock;
     if (!instanceLock.acquire(Service::Editor)) {
