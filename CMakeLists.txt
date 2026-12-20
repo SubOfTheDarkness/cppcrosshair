@@ -148,7 +148,7 @@ target_link_libraries(cppcrosshair-editor PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Threads::Threads
 )
 target_compile_definitions(cppcrosshair-editor PRIVATE
-    CPPCROSSHAIR_VERSION="${PROJECT_VERSION}"
+    CPP_CROSSHAIR_VERSION="${PROJECT_VERSION}"
 )
 set_target_properties(cppcrosshair-editor PROPERTIES
     AUTOMOC ON
