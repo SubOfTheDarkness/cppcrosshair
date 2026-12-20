@@ -64,6 +64,14 @@ inline QString effectiveLanguage(const std::string& requested) {
         : QStringLiteral("en");
 }
 
+inline std::string backendNotBuiltMessage(const std::string& backend,
+                                          const std::string& requestedLanguage) {
+    if (effectiveLanguage(requestedLanguage) == QStringLiteral("ru")) {
+        return "Бэкенд " + backend + " не включён в эту сборку.";
+    }
+    return "The " + backend + " backend was not built into this package.";
+}
+
 inline bool installTranslations(QCoreApplication& application,
                                 const std::string& requestedLanguage) {
     static QTranslator translator;
