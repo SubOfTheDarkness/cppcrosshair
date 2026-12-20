@@ -176,14 +176,17 @@ qt_add_translations(cppcrosshair
 )
 qt_add_resources(cppcrosshair "cli_translations"
     PREFIX "/cppcrosshair/i18n"
+    BASE "${CMAKE_CURRENT_BINARY_DIR}/translations"
     FILES ${CPPCROSSHAIR_QM_FILES}
 )
 qt_add_resources(cppcrosshair-overlay "overlay_translations"
     PREFIX "/cppcrosshair/i18n"
+    BASE "${CMAKE_CURRENT_BINARY_DIR}/translations"
     FILES ${CPPCROSSHAIR_QM_FILES}
 )
 qt_add_resources(cppcrosshair-editor "editor_translations"
     PREFIX "/cppcrosshair/i18n"
+    BASE "${CMAKE_CURRENT_BINARY_DIR}/translations"
     FILES ${CPPCROSSHAIR_QM_FILES}
 )
 add_dependencies(cppcrosshair release_translations)
