@@ -25,6 +25,10 @@ contents:
     dst: /usr/share/pixmaps/cppcrosshair.png
   - src: LICENSE
     dst: /usr/share/licenses/cppcrosshair/LICENSE
+  - src: build/release-stage/usr/share/man/man1/cppcrosshair.1
+    dst: /usr/share/man/man1/cppcrosshair.1
+  - src: build/release-stage/usr/share/man/ru/man1/cppcrosshair.1
+    dst: /usr/share/man/ru/man1/cppcrosshair.1
 
 overrides:
   deb:
