@@ -4,14 +4,14 @@ CppCrosshair is a Linux pixel-art crosshair editor and a transparent, click-thro
 
 ## What it does
 
-Create or import a crosshair in the graphical editor, save it as an XPM image, and display it in the center of your screen. The overlay is transparent to mouse input, so it does not interfere with clicking or aiming.
+Create a crosshair in the graphical editor, save it as an XPM image, and display it in the center of the screen. The overlay passes mouse input through to the windows underneath it.
 
 ## Features
 
-- Pixel-art crosshair editor with XPM import and export.
+- 32×32 pixel-art crosshair editor.
 - Transparent overlay with mouse input pass-through.
 - Native Wayland (`wlr-layer-shell`) and X11/XWayland rendering backends.
-- CLI controls for the editor and overlay.
+- CLI controls for starting, stopping and showing the overlay.
 - Automatic backend selection, with an option to choose one explicitly.
 - English and Russian interface translations.
 
@@ -19,53 +19,69 @@ Create or import a crosshair in the graphical editor, save it as an XPM image, a
 
 Published binary packages are available on the [GitHub Releases page](https://github.com/SubOfTheDarkness/cppcrosshair-qt/releases).
 
-The latest published release is `v1.0.0` (August 2026), published under the historical package name `cppcrosshair-toolkit`. It predates the current `2.0.0` source tree. For the current code, build from source using the instructions below.
+The latest published release is `v1.0.0` (August 2026), published under the historical package name `cppcrosshair-toolkit`. It predates the current `2.0.0` source tree. Build the current version from source using the instructions below.
 
 ## Build and installation
 
-### Dependencies
+### 1. Install dependencies
 
-A build with both overlay backends enabled requires:
+The commands below install the compiler, CMake, Qt 6 development tools and dependencies for **both** overlay backends.
 
-- CMake 3.18 or newer, a C compiler and a C++17 compiler.
-- Qt 6 Core, Gui, Widgets and LinguistTools.
-- X11 development libraries: X11, Xext, Xpm and Xrender.
-- Wayland client library and `wayland-scanner`.
-
-At least one overlay backend must be enabled. The Wayland protocol XML files are included in the repository, so `wayland-protocols` is not required.
-
-### Arch Linux
-
-Install the dependencies:
+**Arch Linux and Arch-based distributions:**
 
 ```sh
-sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-tools \
-  libx11 libxext libxpm libxrender wayland
+sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-tools libx11 libxext libxpm libxrender wayland
 ```
 
-Build and install the package using the included `PKGBUILD`:
+**Debian and Debian-based distributions:**
 
 ```sh
-git clone --branch develop https://github.com/SubOfTheDarkness/cppcrosshair-qt.git
-cd cppcrosshair-qt
-makepkg -si
+sudo apt update
+sudo apt install build-essential cmake pkg-config qt6-base-dev qt6-tools-dev libx11-dev libxext-dev libxpm-dev libxrender-dev libwayland-dev libwayland-bin
 ```
 
-### Other distributions: build with CMake
+**Fedora:**
 
-Install the equivalent development packages for your distribution, then run:
+```sh
+sudo dnf install gcc gcc-c++ cmake make pkgconf-pkg-config qt6-qtbase-devel qt6-qttools-devel qt6-linguist libX11-devel libXext-devel libXpm-devel libXrender-devel wayland-devel
+```
+
+CMake 3.18 or newer and a C++17 compiler are required. The Wayland protocol XML files are included in the repository, so a separate `wayland-protocols` package is not needed.
+
+### 2. Build
+
+Run these commands from the repository root:
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
+```
+
+Both X11 and Wayland backends are enabled by default.
+
+### 3. Install
+
+Install the build system's staged files:
+
+```sh
 sudo cmake --install build
 ```
 
-The default build enables both backends. See the [installation and build guide](docs/wiki/installation.md) for single-backend builds and further details.
+By default, CMake installs to `/usr/local`. To install to `/usr` instead, add `-DCMAKE_INSTALL_PREFIX=/usr` to the configure command in step 2, then build and install as usual.
+
+### 4. Arch Linux: build and install with PKGBUILD
+
+The repository includes a `PKGBUILD`. From the root of the source checkout, run:
+
+```sh
+makepkg -si
+```
+
+This builds the Arch package, installs any missing dependencies through pacman and installs the resulting package.
 
 ## Quick start
 
-Launch the editor and create or import a crosshair:
+Launch the editor and draw a crosshair:
 
 ```sh
 cppcrosshair editor start
@@ -77,17 +93,16 @@ Start the overlay:
 cppcrosshair overlay start
 ```
 
-Toggle its visibility, check the selected backend, or restart it after changing the crosshair:
+Toggle its visibility or stop and start its process:
 
 ```sh
 cppcrosshair overlay toggle
-cppcrosshair overlay status
-cppcrosshair overlay restart
+cppcrosshair overlay switch
 ```
 
 Use `cppcrosshair --help`, `cppcrosshair editor --help` and `cppcrosshair overlay --help` for command reference.
 
-The [full user guide](docs/wiki/user-guide.md) covers the editor, overlay controls and everyday workflows. Browse the [project wiki](docs/wiki/index.md) for configuration, compositor integration, troubleshooting and technical documentation.
+The [full user guide](docs/wiki/user-guide.md) explains the editor, overlay controls and global keyboard shortcuts. The [project wiki](docs/wiki/index.md) contains detailed configuration, troubleshooting and technical documentation.
 
 ## AI-assisted development
 
