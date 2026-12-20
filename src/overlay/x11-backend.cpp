@@ -7,11 +7,7 @@
 #include <X11/extensions/shape.h>
 #include <X11/xpm.h>
 
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
 #include <iostream>
-#include <vector>
 #include <unistd.h>
 
 int runX11Overlay() {
@@ -20,6 +16,18 @@ int runX11Overlay() {
     Display* display = XOpenDisplay(nullptr);
     if (!display) {
         std::cerr << "Cannot open the X11 display.\n";
+        return 1;
+    }
+
+    int shapeEventBase = 0;
+    int shapeErrorBase = 0;
+    int shapeMajor = 0;
+    int shapeMinor = 0;
+    if (!XShapeQueryExtension(display, &shapeEventBase, &shapeErrorBase) ||
+        !XShapeQueryVersion(display, &shapeMajor, &shapeMinor) ||
+        shapeMajor < 1 || (shapeMajor == 1 && shapeMinor < 1)) {
+        std::cerr << "The X11 server does not support the Shape input-region extension.\n";
+        XCloseDisplay(display);
         return 1;
     }
 
@@ -35,7 +43,6 @@ int runX11Overlay() {
     const int xpmResult = XpmReadFileToPixmap(
         display, root, config.xpmPath.c_str(),
         &colorPixmap, &maskPixmap, &xpmAttributes);
-
     if (xpmResult != XpmSuccess) {
         std::cerr << "Cannot load XPM file: " << config.xpmPath << "\n";
         XCloseDisplay(display);
@@ -49,7 +56,6 @@ int runX11Overlay() {
     unsigned int height = 0;
     unsigned int dummyBorder = 0;
     unsigned int dummyDepth = 0;
-
     if (!XGetGeometry(display, colorPixmap, &dummyWindow, &dummyX, &dummyY,
                       &width, &height, &dummyBorder, &dummyDepth) ||
         width == 0 || height == 0) {
@@ -60,36 +66,26 @@ int runX11Overlay() {
         return 1;
     }
 
-    XVisualInfo visualInfo {};
-    const bool hasArgbVisual =
-        XMatchVisualInfo(display, screen, 32, TrueColor, &visualInfo) != 0;
-    if (!hasArgbVisual &&
-        !XMatchVisualInfo(display, screen, DefaultDepth(display, screen),
-                          TrueColor, &visualInfo)) {
-        std::cerr << "Cannot find a compatible X11 visual.\n";
+    const int x = ((DisplayWidth(display, screen) - static_cast<int>(width)) / 2)
+                  + config.offsetX;
+    const int y = ((DisplayHeight(display, screen) - static_cast<int>(height)) / 2)
+                  + config.offsetY;
+
+    XSetWindowAttributes attributes {};
+    attributes.background_pixmap = colorPixmap;
+    attributes.override_redirect = True;
+
+    const Window window = XCreateWindow(
+        display, root, x, y, width, height, 0,
+        CopyFromParent, InputOutput, CopyFromParent,
+        CWBackPixmap | CWOverrideRedirect, &attributes);
+    if (window == 0) {
+        std::cerr << "Cannot create the X11 overlay window.\n";
         XFreePixmap(display, colorPixmap);
         if (maskPixmap) XFreePixmap(display, maskPixmap);
         XCloseDisplay(display);
         return 1;
     }
-
-    const int screenWidth = DisplayWidth(display, screen);
-    const int screenHeight = DisplayHeight(display, screen);
-    const int x = ((screenWidth - static_cast<int>(width)) / 2) + config.offsetX;
-    const int y = ((screenHeight - static_cast<int>(height)) / 2) + config.offsetY;
-
-    XSetWindowAttributes attributes {};
-    attributes.colormap = XCreateColormap(
-        display, root, visualInfo.visual, AllocNone);
-    attributes.background_pixel = 0;
-    attributes.border_pixel = 0;
-    attributes.override_redirect = True;
-
-    const Window window = XCreateWindow(
-        display, root, x, y, width, height, 0,
-        visualInfo.depth, InputOutput, visualInfo.visual,
-        CWColormap | CWBackPixel | CWBorderPixel | CWOverrideRedirect,
-        &attributes);
 
     XClassHint* classHint = XAllocClassHint();
     if (classHint) {
@@ -99,93 +95,13 @@ int runX11Overlay() {
         XFree(classHint);
     }
 
-    if (hasArgbVisual) {
-        XImage* colorImage = XGetImage(
-            display, colorPixmap, 0, 0, width, height, AllPlanes, ZPixmap);
-        XImage* maskImage = maskPixmap
-            ? XGetImage(display, maskPixmap, 0, 0, width, height, AllPlanes, ZPixmap)
-            : nullptr;
-
-        if (!colorImage) {
-            std::cerr << "Cannot read the crosshair image pixels.\n";
-            XDestroyWindow(display, window);
-            XFreeColormap(display, attributes.colormap);
-            XFreePixmap(display, colorPixmap);
-            if (maskPixmap) XFreePixmap(display, maskPixmap);
-            XCloseDisplay(display);
-            return 1;
-        }
-
-        std::vector<std::uint32_t> argbBuffer(
-            static_cast<std::size_t>(width) * height, 0x00000000u);
-
-        for (unsigned int py = 0; py < height; ++py) {
-            for (unsigned int px = 0; px < width; ++px) {
-                const bool opaque = !maskImage || XGetPixel(maskImage, px, py) != 0;
-                if (opaque) {
-                    const std::uint32_t rgb =
-                        static_cast<std::uint32_t>(XGetPixel(colorImage, px, py)) &
-                        0x00FFFFFFu;
-                    argbBuffer[static_cast<std::size_t>(py) * width + px] =
-                        0xFF000000u | rgb;
-                }
-            }
-        }
-
-        XDestroyImage(colorImage);
-        if (maskImage) XDestroyImage(maskImage);
-
-        Pixmap argbPixmap = XCreatePixmap(display, window, width, height, 32);
-        GC graphicsContext = XCreateGC(display, argbPixmap, 0, nullptr);
-        char* imageData = static_cast<char*>(
-            std::malloc(argbBuffer.size() * sizeof(std::uint32_t)));
-
-        if (!imageData) {
-            std::cerr << "Cannot allocate the transparent image buffer.\n";
-            XFreeGC(display, graphicsContext);
-            XFreePixmap(display, argbPixmap);
-            XDestroyWindow(display, window);
-            XFreeColormap(display, attributes.colormap);
-            XFreePixmap(display, colorPixmap);
-            if (maskPixmap) XFreePixmap(display, maskPixmap);
-            XCloseDisplay(display);
-            return 1;
-        }
-
-        std::memcpy(imageData, argbBuffer.data(),
-                    argbBuffer.size() * sizeof(std::uint32_t));
-
-        XImage* argbImage = XCreateImage(
-            display, visualInfo.visual, 32, ZPixmap, 0, imageData,
-            width, height, 32, 0);
-
-        if (!argbImage) {
-            std::free(imageData);
-            XFreeGC(display, graphicsContext);
-            XFreePixmap(display, argbPixmap);
-            XDestroyWindow(display, window);
-            XFreeColormap(display, attributes.colormap);
-            XFreePixmap(display, colorPixmap);
-            if (maskPixmap) XFreePixmap(display, maskPixmap);
-            XCloseDisplay(display);
-            return 1;
-        }
-
-        XPutImage(display, argbPixmap, graphicsContext, argbImage,
-                  0, 0, 0, 0, width, height);
-        XSetWindowBackgroundPixmap(display, window, argbPixmap);
-
-        XDestroyImage(argbImage);
-        XFreeGC(display, graphicsContext);
-        XFreePixmap(display, argbPixmap);
-    } else {
-        XSetWindowBackgroundPixmap(display, window, colorPixmap);
-        if (maskPixmap) {
-            XShapeCombineMask(
-                display, window, ShapeBounding, 0, 0, maskPixmap, ShapeSet);
-        }
+    // ShapeBounding clips fully transparent XPM pixels without relying on an
+    // implementation-specific 32-bit ARGB visual.
+    if (maskPixmap) {
+        XShapeCombineMask(display, window, ShapeBounding, 0, 0, maskPixmap, ShapeSet);
     }
 
+    // An empty ShapeInput region makes the entire overlay click-through.
     Region emptyInputRegion = XCreateRegion();
     XShapeCombineRegion(
         display, window, ShapeInput, 0, 0, emptyInputRegion, ShapeSet);
@@ -201,7 +117,6 @@ int runX11Overlay() {
     if (server < 0) {
         std::cerr << "Cannot create the overlay control socket.\n";
         XDestroyWindow(display, window);
-        XFreeColormap(display, attributes.colormap);
         XCloseDisplay(display);
         return 1;
     }
@@ -241,7 +156,6 @@ int runX11Overlay() {
 
     cppcrosshair::ipc::closeServer(Service::Overlay, server);
     XDestroyWindow(display, window);
-    XFreeColormap(display, attributes.colormap);
     XCloseDisplay(display);
     return 0;
 }
