@@ -159,18 +159,18 @@ jobs:
               connection, _ = server.accept()
               with connection:
                   request = b""
-                  while not request.endswith(b"\\n"):
+                  while not request.endswith(b"\n"):
                       chunk = connection.recv(256)
                       if not chunk:
                           break
                       request += chunk
                   command = request.strip()
                   if command == b"STATUS":
-                      response = b"OK running\\n"
+                      response = b"OK running\n"
                   elif command == b"RELOAD_LANGUAGE":
-                      response = b"OK language reloaded\\n"
+                      response = b"OK language reloaded\n"
                   else:
-                      response = b"ERR unknown command\\n"
+                      response = b"ERR unknown command\n"
                   connection.sendall(response)
           PY
           fake_status_pid=$!
