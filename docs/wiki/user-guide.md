@@ -59,7 +59,7 @@ Modern Hyprland uses a Lua configuration file at `~/.config/hypr/hyprland.lua`. 
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("cppcrosshair overlay switch"))
 ```
 
-This example binds **Super + Shift + C** to the `switch` command. Change the key combination or replace `switch` with `toggle` to make the shortcut show and hide the overlay instead. Hyprland reloads its Lua configuration when the file is saved; you can also run `hyprctl reload`.
+This example binds **Super + Shift + C** to the `switch` command. Change the key combination or replace `switch` with `toggle` to make the shortcut show and hide the overlay instead. Hyprland reloads its Lua configuration when the file is saved; you can also run `hyprctl reload`. See the [Hyprland bind documentation](https://wiki.hypr.land/configuring/core/binds/) for the full Lua binding syntax.
 
 ## Select the rendering backend
 
@@ -98,7 +98,9 @@ The editor also has a language selector in its **Settings** tab. The `system` se
 | `cppcrosshair editor stop` | Stop the editor. |
 | `cppcrosshair editor restart` | Restart the editor. |
 | `cppcrosshair editor status` | Show editor status. |
+| `cppcrosshair editor switch` | Start the editor if stopped; otherwise stop it. |
 | `cppcrosshair editor log` | Print the editor log. |
+| `cppcrosshair overlay log` | Print the overlay log. |
 | `cppcrosshair status` | Show the status of both components. |
 | `cppcrosshair version` | Print the application version. |
 
