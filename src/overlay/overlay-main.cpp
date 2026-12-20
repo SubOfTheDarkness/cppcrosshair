@@ -7,6 +7,14 @@
 #include <string>
 #include <unistd.h>
 
+#ifndef CPP_CROSSHAIR_HAS_X11
+#define CPP_CROSSHAIR_HAS_X11 0
+#endif
+
+#ifndef CPP_CROSSHAIR_HAS_WAYLAND
+#define CPP_CROSSHAIR_HAS_WAYLAND 0
+#endif
+
 volatile std::sig_atomic_t cppcrosshairOverlayRunning = 1;
 
 namespace {
@@ -20,6 +28,14 @@ bool validBackend(const std::string& backend) {
 
 void printUsage() {
     std::cerr << "Usage: cppcrosshair-overlay [--backend auto|wayland|x11]\n";
+}
+
+int backendNotBuilt(const char* backend) {
+    std::cerr << "The " << backend << " backend was not built into this package.\n"
+              << "Rebuild with -DCPPCROSSHAIR_ENABLE_"
+              << (std::string(backend) == "wayland" ? "WAYLAND" : "X11")
+              << "=ON.\n";
+    return 1;
 }
 }
 
@@ -43,6 +59,17 @@ int main(int argc, char* argv[]) {
         return 2;
     }
 
+#if !CPP_CROSSHAIR_HAS_WAYLAND
+    if (backend == "wayland") {
+        return backendNotBuilt("wayland");
+    }
+#endif
+#if !CPP_CROSSHAIR_HAS_X11
+    if (backend == "x11") {
+        return backendNotBuilt("x11");
+    }
+#endif
+
     cppcrosshair::ipc::InstanceLock instanceLock;
     if (!instanceLock.acquire(Service::Overlay)) {
         return 0;
@@ -60,6 +87,7 @@ int main(int argc, char* argv[]) {
     const bool hasX11 = xDisplay && *xDisplay;
 
     if (backend == "wayland") {
+#if CPP_CROSSHAIR_HAS_WAYLAND
         if (!hasWayland) {
             std::cerr << "Wayland backend was requested, but WAYLAND_DISPLAY is not set.\n";
             return 1;
@@ -72,36 +100,53 @@ int main(int argc, char* argv[]) {
             return 1;
         }
         return result;
+#else
+        return backendNotBuilt("wayland");
+#endif
     }
 
     if (backend == "x11") {
+#if CPP_CROSSHAIR_HAS_X11
         if (!hasX11) {
             std::cerr << "X11 backend was requested, but DISPLAY is not set.\n";
             return 1;
         }
         return runX11Overlay();
+#else
+        return backendNotBuilt("x11");
+#endif
     }
 
+#if CPP_CROSSHAIR_HAS_WAYLAND
     if (hasWayland) {
         const int result = runWaylandOverlay();
         if (result != 2) {
             return result;
         }
 
+#if CPP_CROSSHAIR_HAS_X11
         if (hasX11) {
             std::cerr << "Native Wayland layer-shell is unavailable; "
                          "falling back to X11/XWayland.\n";
             return runX11Overlay();
         }
+#endif
 
-        std::cerr << "No usable Wayland layer-shell backend or X11 display is available.\n";
+        std::cerr << "No usable Wayland layer-shell backend is available.\n";
         return 1;
     }
+#endif
 
+#if CPP_CROSSHAIR_HAS_X11
     if (hasX11) {
         return runX11Overlay();
     }
+#endif
 
-    std::cerr << "No Wayland or X11 display is available.\n";
+    if (hasWayland || hasX11) {
+        std::cerr << "The available display connection has no matching compiled overlay backend.\n";
+    } else {
+        std::cerr << "No Wayland or X11 display is available.\n";
+    }
     return 1;
 }
