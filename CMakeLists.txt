@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(CppCrosshair VERSION 2.0.0 LANGUAGES CXX)
+project(CppCrosshair VERSION 2.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,6 +10,9 @@ include(CTest)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 find_package(X11 REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+find_program(WAYLAND_SCANNER_EXECUTABLE wayland-scanner REQUIRED)
 
 if(NOT X11_Xpm_FOUND)
     message(FATAL_ERROR "libXpm development files are required for the X11 backend.")
@@ -24,9 +27,41 @@ target_compile_definitions(cppcrosshair PRIVATE
     CPP_CROSSHAIR_LIBEXECDIR_REL="${CPP_CROSSHAIR_LIBEXECDIR_REL}"
 )
 
-add_executable(cppcrosshair-overlay src/overlay/overlay-main.cpp)
-target_include_directories(cppcrosshair-overlay PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/common")
-target_link_libraries(cppcrosshair-overlay PRIVATE X11::X11 X11::Xext X11::Xpm)
+set(WAYLAND_PROTOCOL_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(WLR_LAYER_SHELL_XML
+    "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml")
+set(WLR_LAYER_SHELL_HEADER
+    "${WAYLAND_PROTOCOL_DIR}/wlr-layer-shell-unstable-v1-client-protocol.h")
+set(WLR_LAYER_SHELL_CODE
+    "${WAYLAND_PROTOCOL_DIR}/wlr-layer-shell-unstable-v1-protocol.c")
+
+add_custom_command(
+    OUTPUT "${WLR_LAYER_SHELL_HEADER}" "${WLR_LAYER_SHELL_CODE}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${WAYLAND_PROTOCOL_DIR}"
+    COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" client-header
+            "${WLR_LAYER_SHELL_XML}" "${WLR_LAYER_SHELL_HEADER}"
+    COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" private-code
+            "${WLR_LAYER_SHELL_XML}" "${WLR_LAYER_SHELL_CODE}"
+    DEPENDS "${WLR_LAYER_SHELL_XML}"
+    VERBATIM
+)
+
+add_executable(cppcrosshair-overlay
+    src/overlay/overlay-main.cpp
+    src/overlay/x11-backend.cpp
+    src/overlay/wayland-backend.cpp
+    "${WLR_LAYER_SHELL_CODE}"
+)
+target_include_directories(cppcrosshair-overlay PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/overlay"
+    "${WAYLAND_PROTOCOL_DIR}"
+)
+target_link_libraries(cppcrosshair-overlay PRIVATE
+    X11::X11 X11::Xext X11::Xpm
+    Qt6::Gui
+    PkgConfig::WAYLAND_CLIENT
+)
 target_compile_options(cppcrosshair-overlay PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(cppcrosshair-editor
@@ -46,12 +81,6 @@ target_include_directories(cppcrosshair-editor PRIVATE
 target_link_libraries(cppcrosshair-editor PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 target_compile_options(cppcrosshair-editor PRIVATE -Wall -Wextra -Wpedantic)
 
-option(BUILD_PLASMA_WIDGET "Build KDE Plasma 6 configuration widget plugin" OFF)
-if(BUILD_PLASMA_WIDGET)
-    find_package(Qt6 REQUIRED COMPONENTS Qml)
-    add_subdirectory(plasma-widget)
-endif()
-
 install(TARGETS cppcrosshair RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT app)
 install(TARGETS cppcrosshair-overlay cppcrosshair-editor
     RUNTIME DESTINATION "${CPP_CROSSHAIR_LIBEXECDIR_REL}" COMPONENT app)
@@ -69,7 +98,8 @@ set(CPACK_PACKAGE_VENDOR "SubOfTheDarkness")
 set(CPACK_GENERATOR "DEB")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "libc6, libqt6widgets6 (>= 6.0), libx11-6, libxext6, libxpm4")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS
+    "libc6, libqt6widgets6 (>= 6.0), libqt6gui6 (>= 6.0), libx11-6, libxext6, libxpm4, libwayland-client0")
 set(CPACK_STRIP_FILES TRUE)
 set(CPACK_DEB_COMPONENT_INSTALL ON)
 set(CPACK_COMPONENTS_ALL app)

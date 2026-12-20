@@ -6,14 +6,13 @@ pkgdesc="Pixel-art crosshair editor and overlay manager"
 arch=('x86_64')
 url="https://github.com/SubOfTheDarkness/cppcrosshair-qt"
 license=('GPL-3.0-or-later')
-depends=('qt6-base' 'libx11' 'libxext' 'libxpm')
-makedepends=('cmake')
+depends=('qt6-base' 'libx11' 'libxext' 'libxpm' 'wayland')
+makedepends=('cmake' 'wayland')
 options=('!debug')
 
 build() {
   cmake -B build -S "$startdir" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DBUILD_PLASMA_WIDGET=OFF \
     -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build build
 }
