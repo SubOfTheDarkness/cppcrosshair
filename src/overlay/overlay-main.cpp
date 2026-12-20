@@ -51,8 +51,8 @@ void printUsage() {
 #if !CPP_CROSSHAIR_HAS_X11 || !CPP_CROSSHAIR_HAS_WAYLAND || !CPP_CROSSHAIR_HAS_WINDOWS
 int backendNotBuilt(const char* backend) {
     const std::string name(backend);
-    std::cerr << cppcrosshair::i18n::backendNotBuiltMessage(
-        name, cppcrosshair::loadConfig().language) << "\n";
+    std::cerr << "The " << name
+              << " backend was not built into this package.\n";
     return 1;
 }
 #endif

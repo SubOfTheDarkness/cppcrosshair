@@ -670,8 +670,8 @@ int handleOverlay(int argc, char* argv[]) {
     }
 
     if (backendOptionSpecified && backend != "auto" && !backendBuilt(backend)) {
-        std::cerr << cppcrosshair::i18n::backendNotBuiltMessage(
-            backend, cppcrosshair::loadConfig().language) << "\n";
+        std::cerr << "The " << backend
+                  << " backend was not built into this package.\n";
         return 1;
     }
 
