@@ -9,6 +9,7 @@ Build dependencies:
 - CMake 3.18 or newer
 - C and C++17 compilers
 - Qt 6 Core, Gui and Widgets
+- Qt 6 LinguistTools (build-time translation tools)
 - At least one overlay backend's development dependencies:
   - X11: X11, Xext, Xpm and Xrender
   - Wayland: Wayland client library and \`wayland-scanner\`
@@ -104,6 +105,29 @@ cppcrosshair overlay log -f
 A component's log is reset whenever a new process starts. Logs are stored in
 \`$XDG_STATE_HOME/cppcrosshair/\`, or \`~/.local/state/cppcrosshair/\` when
 \`XDG_STATE_HOME\` is unset.
+
+## Language
+
+Change the interface language from the CLI:
+
+```sh
+cppcrosshair language
+cppcrosshair language ru
+cppcrosshair language en
+cppcrosshair language system
+```
+
+The editor offers the same selector in its Settings tab. The selected value is
+stored in `config.ini` as `language = system|en|ru`. The `system` setting uses
+Russian on Russian system locales and English otherwise. A change is also sent
+to already running editor and overlay processes.
+
+The ID-based Qt Linguist catalogs are maintained in `translations/`. Build
+dependencies include Qt LinguistTools (`qt6-tools` on Arch Linux and
+`qt6-tools-dev` on Debian 12).
+
+The command reference is installed as `man cppcrosshair`; the Russian manual
+is installed in the Russian man-page locale.
 
 ## Release builds
 
