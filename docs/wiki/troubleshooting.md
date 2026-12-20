@@ -30,18 +30,18 @@ cppcrosshair overlay log --follow
 
 Logs are stored in:
 
-- {tick}$XDG_STATE_HOME/cppcrosshair/editor.log{tick}
-- {tick}$XDG_STATE_HOME/cppcrosshair/overlay.log{tick}
+- `$XDG_STATE_HOME/cppcrosshair/editor.log`
+- `$XDG_STATE_HOME/cppcrosshair/overlay.log`
 
-When {tick}XDG_STATE_HOME{tick} is unset, the directory is {tick}~/.local/state/cppcrosshair/{tick}. A component log is recreated whenever that component starts as a new process.
+When `XDG_STATE_HOME` is unset, the directory is `~/.local/state/cppcrosshair/`. A component log is recreated whenever that component starts as a new process.
 
 ## Overlay does not start
 
-1. Run {tick}cppcrosshair overlay status{tick} and inspect {tick}cppcrosshair overlay log{tick}.
+1. Run `cppcrosshair overlay status` and inspect `cppcrosshair overlay log`.
 2. Check that the selected backend was included in the build.
-3. For Wayland, check {tick}WAYLAND_DISPLAY{tick} and whether the compositor provides {tick}wlr-layer-shell{tick}.
-4. For X11/XWayland, check that {tick}DISPLAY{tick} is available.
-5. If you explicitly selected a backend, try {tick}--backend auto{tick} to use automatic selection.
+3. For Wayland, check `WAYLAND_DISPLAY` and whether the compositor provides `wlr-layer-shell`.
+4. For X11/XWayland, check that `DISPLAY` is available.
+5. If you explicitly selected a backend, try `--backend auto` to use automatic selection.
 
 An explicit backend request does not silently fall back to another backend. See [Overlay backends](overlay-backends.md).
 
