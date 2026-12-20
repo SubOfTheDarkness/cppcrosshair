@@ -8,6 +8,7 @@
 #include "icon.xpm"
 
 #include <QFile>
+#include <QSaveFile>
 #include <QTextStream>
 #include <QMessageBox>
 #include <QRegularExpression>
@@ -18,8 +19,6 @@
 #include <QSignalBlocker>
 #include <QEvent>
 #include <QCoreApplication>
-
-#include <filesystem>
 
 EditorWindow::EditorWindow(QWidget* parent)
     : QWidget(parent), ui(new Ui::overlay_editor_window) {
@@ -192,17 +191,15 @@ void EditorWindow::cancelChanges() {
 }
 
 void EditorWindow::saveXpmFile() {
-    const std::string directory = cppcrosshair::configDirectory();
-    std::error_code error;
-    std::filesystem::create_directories(directory, error);
-    if (error) {
+    const QString path = cppcrosshair::AppPaths::crosshairImage();
+    if (path.isEmpty() ||
+        !cppcrosshair::AppPaths::ensureDirectory(cppcrosshair::AppPaths::configDirectory())) {
         QMessageBox::critical(this, cppcrosshair::i18n::qt("editor.error.title"),
                               cppcrosshair::i18n::qt("editor.error.config_directory"));
         return;
     }
 
-    const QString path = QString::fromStdString(directory + "/crosshair.xpm");
-    QFile file(path);
+    QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QMessageBox::critical(this, cppcrosshair::i18n::qt("editor.error.title"),
                               cppcrosshair::i18n::qt("editor.error.crosshair_file"));
@@ -241,10 +238,15 @@ void EditorWindow::saveXpmFile() {
         out << "\",\n";
     }
     out << "};\n";
-    file.close();
+
+    if (!file.commit()) {
+        QMessageBox::critical(this, cppcrosshair::i18n::qt("editor.error.title"),
+                              cppcrosshair::i18n::qt("editor.error.crosshair_file"));
+        return;
+    }
 
     auto config = cppcrosshair::loadConfig();
-    config.xpmPath = path.toStdString();
+    config.xpmPath = path.toUtf8().toStdString();
     config.offsetX = ui->xoffset_spin->value();
     config.offsetY = ui->yoffset_spin->value();
 

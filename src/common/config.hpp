@@ -1,13 +1,12 @@
 #pragma once
 
-#include <algorithm>
-#include <cctype>
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
+#include "app-paths.hpp"
+
+#include <QDir>
+#include <QSettings>
+#include <QString>
+
 #include <string>
-#include <sys/stat.h>
-#include <unistd.h>
 
 namespace cppcrosshair {
 
@@ -18,117 +17,85 @@ struct Config {
     std::string language = "system";
 };
 
-inline std::string configDirectory() {
-    const char* xdgConfig = std::getenv("XDG_CONFIG_HOME");
-    if (xdgConfig && *xdgConfig) {
-        return std::string(xdgConfig) + "/cppcrosshair";
-    }
-
-    const char* home = std::getenv("HOME");
-    if (home && *home) {
-        return std::string(home) + "/.config/cppcrosshair";
-    }
-
-    return "./.config/cppcrosshair";
+inline QString fromUtf8(const std::string& value) {
+    return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
 }
 
-inline std::string trim(std::string value) {
-    const auto first = std::find_if_not(value.begin(), value.end(),
-        [](unsigned char ch) { return std::isspace(ch) != 0; });
-    const auto last = std::find_if_not(value.rbegin(), value.rend(),
-        [](unsigned char ch) { return std::isspace(ch) != 0; }).base();
+inline std::string toUtf8(const QString& value) {
+    const QByteArray bytes = value.toUtf8();
+    return std::string(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+}
 
-    if (first >= last) {
-        return {};
-    }
-    return std::string(first, last);
+// Kept as a compatibility wrapper while the remaining call sites move to AppPaths.
+inline std::string configDirectory() {
+    return toUtf8(AppPaths::configDirectory());
 }
 
 inline Config loadConfig() {
     Config config;
-    const std::string directory = configDirectory();
-    config.xpmPath = directory + "/crosshair.xpm";
+    config.xpmPath = toUtf8(AppPaths::crosshairImage());
 
-    std::ifstream file(directory + "/config.ini");
-    if (!file.is_open()) {
+    const QString filePath = AppPaths::configFile();
+    if (filePath.isEmpty()) {
         return config;
     }
 
-    std::string line;
-    while (std::getline(file, line)) {
-        line = trim(line);
-        if (line.empty() || line[0] == '#' || line[0] == ';' || line[0] == '[') {
-            continue;
-        }
+    QSettings settings(filePath, QSettings::IniFormat);
+    settings.setFallbacksEnabled(false);
 
-        const std::size_t separator = line.find('=');
-        if (separator == std::string::npos) {
-            continue;
-        }
+    const QString language =
+        settings.value(QStringLiteral("language"), QStringLiteral("system")).toString();
+    if (language == QStringLiteral("system") ||
+        language == QStringLiteral("en") ||
+        language == QStringLiteral("ru")) {
+        config.language = toUtf8(language);
+    }
 
-        const std::string key = trim(line.substr(0, separator));
-        const std::string value = trim(line.substr(separator + 1));
+    const QString imagePath =
+        settings.value(QStringLiteral("Overlay/xpm_path"), fromUtf8(config.xpmPath))
+            .toString();
+    if (!imagePath.isEmpty()) {
+        config.xpmPath = toUtf8(QDir::fromNativeSeparators(imagePath));
+    }
 
-        try {
-            if (key == "xpm_path" && !value.empty()) {
-                config.xpmPath = value;
-            } else if (key == "offset_x") {
-                config.offsetX = std::stoi(value);
-            } else if (key == "offset_y") {
-                config.offsetY = std::stoi(value);
-            } else if (key == "language" &&
-                       (value == "system" || value == "en" || value == "ru")) {
-                config.language = value;
-            }
-            // The legacy "hotkey" key is intentionally ignored.
-        } catch (...) {
-            // Keep the default value for malformed numeric settings.
-        }
+    bool offsetOk = false;
+    const int offsetX =
+        settings.value(QStringLiteral("Overlay/offset_x"), 0).toInt(&offsetOk);
+    if (offsetOk) {
+        config.offsetX = offsetX;
+    }
+
+    const int offsetY =
+        settings.value(QStringLiteral("Overlay/offset_y"), 0).toInt(&offsetOk);
+    if (offsetOk) {
+        config.offsetY = offsetY;
     }
 
     return config;
 }
 
 inline bool saveConfig(const Config& config) {
-    const std::filesystem::path directory(configDirectory());
-    std::error_code error;
-    std::filesystem::create_directories(directory, error);
-    if (error) {
+    const QString directory = AppPaths::configDirectory();
+    if (!AppPaths::ensureDirectory(directory)) {
         return false;
     }
 
-    const std::filesystem::path destination = directory / "config.ini";
-    const std::filesystem::path temporary =
-        directory / ("config.ini.tmp." + std::to_string(static_cast<unsigned long>(getpid())));
-
-    {
-        std::ofstream file(temporary, std::ios::trunc);
-        if (!file.is_open()) {
-            return false;
-        }
-
-        file << "[General]\n";
-        file << "language = " << config.language << "\n";
-        file << "\n[Overlay]\n";
-        file << "xpm_path = " << config.xpmPath << "\n";
-        file << "offset_x = " << config.offsetX << "\n";
-        file << "offset_y = " << config.offsetY << "\n";
-        file.flush();
-        if (!file.good()) {
-            file.close();
-            std::filesystem::remove(temporary, error);
-            return false;
-        }
-    }
-
-    chmod(temporary.c_str(), 0600);
-    std::filesystem::rename(temporary, destination, error);
-    if (error) {
-        std::filesystem::remove(temporary, error);
+    const QString filePath = AppPaths::configFile();
+    if (filePath.isEmpty()) {
         return false;
     }
 
-    return true;
+    QSettings settings(filePath, QSettings::IniFormat);
+    settings.setFallbacksEnabled(false);
+    settings.setValue(QStringLiteral("language"), fromUtf8(config.language));
+    settings.setValue(
+        QStringLiteral("Overlay/xpm_path"),
+        QDir::fromNativeSeparators(fromUtf8(config.xpmPath)));
+    settings.setValue(QStringLiteral("Overlay/offset_x"), config.offsetX);
+    settings.setValue(QStringLiteral("Overlay/offset_y"), config.offsetY);
+    settings.sync();
+
+    return settings.status() == QSettings::NoError;
 }
 
 } // namespace cppcrosshair
