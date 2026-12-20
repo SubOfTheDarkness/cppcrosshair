@@ -670,8 +670,9 @@ int handleOverlay(int argc, char* argv[]) {
     }
 
     if (backendOptionSpecified && backend != "auto" && !backendBuilt(backend)) {
-        std::cerr << cppcrosshair::i18n::format(
-            "cli.error.backend_not_built", backend) << "\n";
+        std::cerr << cppcrosshair::i18n::formatSingle(
+            "cli.error.backend_not_built",
+            "The %1 backend was not built into this package.", backend) << "\n";
         return 1;
     }
 

@@ -19,6 +19,20 @@ inline std::string text(const char* id) {
     return qt(id).toUtf8().toStdString();
 }
 
+inline std::string formatSingle(const char* id, const char* fallback,
+                                const std::string& argument) {
+    std::string result = text(id);
+    if (result == id) {
+        result = fallback;
+    }
+    const std::string marker = "%1";
+    const std::size_t position = result.find(marker);
+    if (position != std::string::npos) {
+        result.replace(position, marker.size(), argument);
+    }
+    return result;
+}
+
 inline QString toQString(const QString& value) {
     return value;
 }
