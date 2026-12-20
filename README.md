@@ -47,7 +47,7 @@ At least one backend must be enabled. CMake does not search for or link dependen
 On Arch Linux, install the full build and runtime dependencies with:
 
 \`\`\`sh
-sudo pacman -S --needed base-devel cmake pkgconf qt6-base \\
+sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-tools \\
   libx11 libxext libxpm libxrender wayland
 \`\`\`
 
