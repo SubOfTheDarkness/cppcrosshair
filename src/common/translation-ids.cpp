@@ -307,7 +307,7 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("wayland.read_output");
     //% "Qt could not load the crosshair image: %1"
     (void)qtTrId("wayland.load_image");
-    //% "The compositor does not support buffer scaling; high-DPI output may be rendered at the wrong size."
+    //% "The compositor does not support buffer scaling; using 1:1 output coordinates."
     (void)qtTrId("wayland.buffer_scaling");
     //% "Cannot create a Wayland surface."
     (void)qtTrId("wayland.create_surface");
