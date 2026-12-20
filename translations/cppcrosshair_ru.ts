@@ -714,8 +714,8 @@ Without an argument, show the current language setting.</source>
         <translation>Qt не удалось загрузить изображение прицела: %1</translation>
     </message>
     <message id="wayland.buffer_scaling">
-        <source>The compositor does not support buffer scaling; high-DPI output may be rendered at the wrong size.</source>
-        <translation>Композитор не поддерживает масштабирование буфера; на экранах с высоким DPI размер изображения может отображаться неверно.</translation>
+        <source>The compositor does not support buffer scaling; using 1:1 output coordinates.</source>
+        <translation>Композитор не поддерживает масштабирование буфера; используются координаты в масштабе 1:1.</translation>
     </message>
     <message id="wayland.create_surface">
         <source>Cannot create a Wayland surface.</source>
