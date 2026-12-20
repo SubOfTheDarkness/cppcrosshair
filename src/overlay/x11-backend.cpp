@@ -285,10 +285,14 @@ int runX11Overlay() {
     } else {
         // Keep a ShapeBounding fallback for X servers without an ARGB visual.
         XSetWindowBackgroundPixmap(display, window, colorPixmap);
-        if (maskPixmap) {
-            XShapeCombineMask(
-                display, window, ShapeBounding, 0, 0, maskPixmap, ShapeSet);
-        }
+    }
+
+    // ShapeBounding is useful even with ARGB: it avoids keeping transparent
+    // parts of the XPM canvas in the window on X servers with limited alpha
+    // compositing support.
+    if (maskPixmap) {
+        XShapeCombineMask(
+            display, window, ShapeBounding, 0, 0, maskPixmap, ShapeSet);
     }
 
     // The overlay must never intercept mouse input, regardless of visual mode.
