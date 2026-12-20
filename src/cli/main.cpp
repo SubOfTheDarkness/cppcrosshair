@@ -88,6 +88,7 @@ void printEditorHelp() {
         << "  stop        Stop the editor\n"
         << "  restart     Restart the editor\n"
         << "  status      Show editor status\n"
+        << "  switch      Toggle editor start/stop\n"
         << "  log         Print the editor log\n"
         << "  log -f      Follow new log entries\n\n"
         << "Options:\n"
@@ -106,6 +107,7 @@ void printOverlayHelp() {
         << "  show        Show the overlay, starting it if needed\n"
         << "  hide        Hide the overlay\n"
         << "  toggle      Toggle overlay visibility\n"
+        << "  switch      Toggle overlay start/stop\n"
         << "  log         Print the overlay log\n"
         << "  log -f      Follow new log entries\n\n"
         << "Options for start, restart, show and toggle:\n"
@@ -614,6 +616,27 @@ int handleLog(Service service, int argc, char* argv[], int firstArgument) {
     return follow ? followLog(service) : printLog(service);
 }
 
+int switchService(Service service) {
+    std::string response;
+    const char* component = cppcrosshair::ipc::serviceName(service);
+
+    if (queryStatus(service, response)) {
+        if (!stopService(service)) {
+            return 1;
+        }
+        std::cout << component << " stopped.\n";
+        return 0;
+    }
+
+    const bool activateEditor = service == Service::Editor;
+    if (!ensureRunning(service, activateEditor)) {
+        return 1;
+    }
+
+    std::cout << component << " started.\n";
+    return 0;
+}
+
 int handleEditor(int argc, char* argv[]) {
     if (argc < 3) {
         std::cerr << "Missing editor command.\n"
@@ -637,7 +660,7 @@ int handleEditor(int argc, char* argv[]) {
     }
 
     if (action != "start" && action != "stop" &&
-        action != "restart" && action != "status") {
+        action != "restart" && action != "status" && action != "switch") {
         std::cerr << "Unknown editor command: '" << action << "'.\n"
                   << "Run 'cppcrosshair editor --help' to see available commands.\n";
         return 2;
@@ -673,6 +696,10 @@ int handleEditor(int argc, char* argv[]) {
         return 0;
     }
 
+    if (action == "switch") {
+        return switchService(Service::Editor);
+    }
+
     return showStatus(Service::Editor, "Editor");
 }
 
@@ -700,7 +727,7 @@ int handleOverlay(int argc, char* argv[]) {
 
     if (action != "start" && action != "stop" && action != "restart" &&
         action != "status" && action != "show" && action != "hide" &&
-        action != "toggle") {
+        action != "toggle" && action != "switch") {
         std::cerr << "Unknown overlay command: '" << action << "'.\n"
                   << "Run 'cppcrosshair overlay --help' to see available commands.\n";
         return 2;
@@ -791,6 +818,10 @@ int handleOverlay(int argc, char* argv[]) {
 
     if (action == "status") {
         return showStatus(Service::Overlay, "Overlay");
+    }
+
+    if (action == "switch") {
+        return switchService(Service::Overlay);
     }
 
     if (action == "hide") {

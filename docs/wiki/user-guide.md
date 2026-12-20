@@ -51,6 +51,7 @@ cppcrosshair editor start
 cppcrosshair editor stop
 cppcrosshair editor restart
 cppcrosshair editor status
+cppcrosshair editor switch
 cppcrosshair editor log
 cppcrosshair editor log --follow
 
@@ -65,13 +66,16 @@ cppcrosshair overlay status
 cppcrosshair overlay show
 cppcrosshair overlay hide
 cppcrosshair overlay toggle
+cppcrosshair overlay switch
 cppcrosshair overlay log
 cppcrosshair overlay log -f
 \`\`\`
 
 \`editor start\` also raises the existing editor window when it is already
 running. \`overlay toggle\` starts the overlay visibly when it is not running;
-otherwise it switches its visibility.
+otherwise it switches its visibility. The switch command starts a stopped
+component or stops a running one. For the overlay, it stops the process rather
+than merely hiding the overlay.
 
 ## Choosing the rendering backend
 

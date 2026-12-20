@@ -58,6 +58,7 @@ Open the editor:
 
 \`\`\`sh
 cppcrosshair editor start
+cppcrosshair editor switch
 \`\`\`
 
 Start the overlay and control its visibility:
@@ -69,6 +70,7 @@ cppcrosshair overlay restart --backend x11
 cppcrosshair overlay hide
 cppcrosshair overlay show
 cppcrosshair overlay toggle
+cppcrosshair overlay switch
 cppcrosshair overlay stop
 \`\`\`
 
@@ -85,6 +87,8 @@ never silently falls back to another one. Requesting a backend that was not
 built into the package produces an immediate CLI error.
 
 Use \`cppcrosshair overlay status\` to see the active backend.
+The `switch` command starts a stopped component or stops a running one;
+`overlay toggle` remains a visibility-only toggle.
 
 ## Logs
 

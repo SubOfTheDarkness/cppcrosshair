@@ -127,11 +127,13 @@ jobs:
           editor_help="$("$manager" editor --help)"
           grep -F "Usage: cppcrosshair editor <command>" <<< "$editor_help"
           grep -F "log -f" <<< "$editor_help"
+          grep -F "switch" <<< "$editor_help"
           ! grep -F "Usage: cppcrosshair overlay" <<< "$editor_help"
 
           overlay_help="$("$manager" help overlay)"
           grep -F "Usage: cppcrosshair overlay <command>" <<< "$overlay_help"
           grep -F -- "--backend auto|wayland|x11" <<< "$overlay_help"
+          grep -F "switch" <<< "$overlay_help"
           ! grep -F "Usage: cppcrosshair editor" <<< "$overlay_help"
 
           log_help="$("$manager" overlay log --help)"
@@ -158,6 +160,17 @@ jobs:
           ! grep -F "Usage:" <<< "$editor_error"
           ! grep -F "Usage:" <<< "$overlay_error"
           ! grep -F "Usage:" <<< "$root_error"
+
+          set +e
+          editor_switch_arg_error="$("$manager" editor switch extra 2>&1)"
+          editor_switch_arg_status=$?
+          overlay_switch_arg_error="$("$manager" overlay switch --backend x11 2>&1)"
+          overlay_switch_arg_status=$?
+          set -e
+          test "$editor_switch_arg_status" -eq 2
+          test "$overlay_switch_arg_status" -eq 2
+          grep -F "Unexpected argument for 'editor switch'" <<< "$editor_switch_arg_error"
+          grep -F "Command 'overlay switch' does not accept options." <<< "$overlay_switch_arg_error"
 
           export XDG_STATE_HOME="$RUNNER_TEMP/cppcrosshair-cli-state"
           log_dir="$XDG_STATE_HOME/cppcrosshair"
