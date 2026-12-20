@@ -4,7 +4,7 @@ This page covers building CppCrosshair from source. For a short overview and the
 
 ## Build requirements
 
-The project uses CMake and C++17. Required Qt 6 components are Core, Gui, Widgets and LinguistTools.
+The project uses CMake, a C compiler and a C++17 compiler. Required Qt 6 components are Core, Gui, Widgets and LinguistTools.
 
 At least one overlay backend must be enabled:
 
