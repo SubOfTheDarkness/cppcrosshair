@@ -4,7 +4,7 @@ This wiki is the detailed documentation for users and maintainers. Start with th
 
 ## Getting started
 
-- [Installation and building](installation.md) — dependencies, CMake builds and the Arch Linux {tick}PKGBUILD{tick}.
+- [Installation and building](installation.md) — dependencies, CMake builds and the Arch Linux `PKGBUILD`.
 - [User guide](user-guide.md) — first launch, editor workflow and everyday CLI controls.
 
 ## User documentation
