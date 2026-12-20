@@ -574,6 +574,9 @@ int followLog(Service service) {
 }
 
 int handleLog(Service service, int argc, char* argv[], int firstArgument) {
+    const std::string helpCommand =
+        std::string("cppcrosshair ") +
+        cppcrosshair::ipc::serviceName(service) + " log --help";
     bool follow = false;
     for (int index = firstArgument; index < argc; ++index) {
         const std::string argument = argv[index];
@@ -594,9 +597,8 @@ int handleLog(Service service, int argc, char* argv[], int firstArgument) {
         if (argument == "--follow" || argument == "-f") {
             if (follow) {
                 std::cerr << cppcrosshair::i18n::text("cli.log.follow_duplicate") << "\n"
-                          << "Run 'cppcrosshair "
-                          << cppcrosshair::ipc::serviceName(service)
-                          << " log --help' for log usage.\n";
+                          << cppcrosshair::i18n::format(
+                              "cli.help.log_usage", helpCommand) << "\n";
                 return 2;
             }
             follow = true;
@@ -605,9 +607,8 @@ int handleLog(Service service, int argc, char* argv[], int firstArgument) {
 
         std::cerr << cppcrosshair::i18n::format(
                       "cli.log.unknown_option", argument) << "\n"
-                  << "Run 'cppcrosshair "
-                  << cppcrosshair::ipc::serviceName(service)
-                  << " log --help' for log usage.\n";
+                  << cppcrosshair::i18n::format(
+                      "cli.help.log_usage", helpCommand) << "\n";
         return 2;
     }
 
@@ -616,7 +617,6 @@ int handleLog(Service service, int argc, char* argv[], int firstArgument) {
 
 int switchService(Service service) {
     std::string response;
-    const char* component = cppcrosshair::ipc::serviceName(service);
 
     if (queryStatus(service, response)) {
         if (!stopService(service)) {
