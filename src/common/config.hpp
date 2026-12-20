@@ -15,6 +15,7 @@ struct Config {
     std::string xpmPath;
     int offsetX = 0;
     int offsetY = 0;
+    std::string language = "system";
 };
 
 inline std::string configDirectory() {
@@ -75,6 +76,9 @@ inline Config loadConfig() {
                 config.offsetX = std::stoi(value);
             } else if (key == "offset_y") {
                 config.offsetY = std::stoi(value);
+            } else if (key == "language" &&
+                       (value == "system" || value == "en" || value == "ru")) {
+                config.language = value;
             }
             // The legacy "hotkey" key is intentionally ignored.
         } catch (...) {
@@ -103,7 +107,9 @@ inline bool saveConfig(const Config& config) {
             return false;
         }
 
-        file << "[Overlay]\n";
+        file << "[General]\n";
+        file << "language = " << config.language << "\n";
+        file << "\n[Overlay]\n";
         file << "xpm_path = " << config.xpmPath << "\n";
         file << "offset_x = " << config.offsetX << "\n";
         file << "offset_y = " << config.offsetY << "\n";
