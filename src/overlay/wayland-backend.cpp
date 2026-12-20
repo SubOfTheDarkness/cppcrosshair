@@ -51,6 +51,7 @@ struct OutputSurface {
     int logicalHeight = 0;
     int scale = 1;
     bool configured = false;
+    bool rendered = false;
     bool* visible = nullptr;
     wl_shm* shm = nullptr;
     const QImage* image = nullptr;
@@ -145,7 +146,8 @@ void layerConfigured(void* data, zwlr_layer_surface_v1* layer,
     if (width > 0) state->logicalWidth = static_cast<int>(width);
     if (height > 0) state->logicalHeight = static_cast<int>(height);
     state->configured = true;
-    if (!attachBuffer(*state)) {
+    state->rendered = attachBuffer(*state);
+    if (!state->rendered) {
         std::cerr << "Failed to render a Wayland output surface.\n";
     }
 }
@@ -356,7 +358,7 @@ int runWaylandOverlay() {
     }
 
     for (const auto& surface : surfaces) {
-        if (!surface.configured) {
+        if (!surface.configured || !surface.rendered) {
             std::cerr << "The compositor did not configure a layer surface.\n";
             for (auto& item : surfaces) destroyOutputSurface(item);
             for (auto& output : registry.outputs) wl_output_destroy(output->output);

@@ -34,15 +34,23 @@ set(WLR_LAYER_SHELL_HEADER
     "${WAYLAND_PROTOCOL_DIR}/wlr-layer-shell-unstable-v1-client-protocol.h")
 set(WLR_LAYER_SHELL_CODE
     "${WAYLAND_PROTOCOL_DIR}/wlr-layer-shell-unstable-v1-protocol.c")
+set(XDG_SHELL_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/xdg-shell.xml")
+set(XDG_SHELL_HEADER "${WAYLAND_PROTOCOL_DIR}/xdg-shell-client-protocol.h")
+set(XDG_SHELL_CODE "${WAYLAND_PROTOCOL_DIR}/xdg-shell-protocol.c")
 
 add_custom_command(
     OUTPUT "${WLR_LAYER_SHELL_HEADER}" "${WLR_LAYER_SHELL_CODE}"
+           "${XDG_SHELL_HEADER}" "${XDG_SHELL_CODE}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${WAYLAND_PROTOCOL_DIR}"
     COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" client-header
             "${WLR_LAYER_SHELL_XML}" "${WLR_LAYER_SHELL_HEADER}"
     COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" private-code
             "${WLR_LAYER_SHELL_XML}" "${WLR_LAYER_SHELL_CODE}"
-    DEPENDS "${WLR_LAYER_SHELL_XML}"
+    COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" client-header
+            "${XDG_SHELL_XML}" "${XDG_SHELL_HEADER}"
+    COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" private-code
+            "${XDG_SHELL_XML}" "${XDG_SHELL_CODE}"
+    DEPENDS "${WLR_LAYER_SHELL_XML}" "${XDG_SHELL_XML}"
     VERBATIM
 )
 
@@ -50,7 +58,10 @@ add_executable(cppcrosshair-overlay
     src/overlay/overlay-main.cpp
     src/overlay/x11-backend.cpp
     src/overlay/wayland-backend.cpp
+    "${WLR_LAYER_SHELL_HEADER}"
     "${WLR_LAYER_SHELL_CODE}"
+    "${XDG_SHELL_HEADER}"
+    "${XDG_SHELL_CODE}"
 )
 target_include_directories(cppcrosshair-overlay PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common"

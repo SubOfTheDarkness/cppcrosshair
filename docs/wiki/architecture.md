@@ -21,7 +21,7 @@ per-user Unix-domain socket:
 - `$XDG_RUNTIME_DIR/cppcrosshair/editor.sock`
 - `$XDG_RUNTIME_DIR/cppcrosshair/overlay.sock`
 
-When `XDG_RUNTIME_DIR` is unavailable, the IPC helper uses a private
+When `XDG_RUNTIME_DIR` is unset, the IPC helper uses a private
 `/tmp/cppcrosshair-<uid>` directory. Lock files use `flock`, so a second
 component instance does not start. The runtime directory and socket permissions
 are restricted to the current user.
