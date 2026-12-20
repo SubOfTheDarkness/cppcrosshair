@@ -1,6 +1,9 @@
 #include "overlay-backend.hpp"
 #include "config.hpp"
 #include "ipc.hpp"
+#include "i18n.hpp"
+
+#include <QCoreApplication>
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -46,7 +49,7 @@ int runX11Overlay() {
 
     Display* display = XOpenDisplay(nullptr);
     if (!display) {
-        std::cerr << "Cannot open the X11 display.\n";
+        std::cerr << cppcrosshair::i18n::text("x11.open_display") << "\n";
         return 1;
     }
 
@@ -57,7 +60,7 @@ int runX11Overlay() {
     if (!XShapeQueryExtension(display, &shapeEventBase, &shapeErrorBase) ||
         !XShapeQueryVersion(display, &shapeMajor, &shapeMinor) ||
         shapeMajor < 1 || (shapeMajor == 1 && shapeMinor < 1)) {
-        std::cerr << "The X11 server does not support the Shape input-region extension.\n";
+        std::cerr << cppcrosshair::i18n::text("x11.shape_extension") << "\n";
         XCloseDisplay(display);
         return 1;
     }
@@ -75,7 +78,7 @@ int runX11Overlay() {
         display, root, config.xpmPath.c_str(),
         &colorPixmap, &maskPixmap, &xpmAttributes);
     if (xpmResult != XpmSuccess) {
-        std::cerr << "Cannot load XPM file: " << config.xpmPath << "\n";
+        std::cerr << cppcrosshair::i18n::format("x11.load_xpm", config.xpmPath) << "\n";
         XCloseDisplay(display);
         return 1;
     }
@@ -90,7 +93,7 @@ int runX11Overlay() {
     if (!XGetGeometry(display, colorPixmap, &dummyWindow, &dummyX, &dummyY,
                       &width, &height, &dummyBorder, &dummyDepth) ||
         width == 0 || height == 0) {
-        std::cerr << "The crosshair image has invalid dimensions.\n";
+        std::cerr << cppcrosshair::i18n::text("x11.invalid_dimensions") << "\n";
         releaseXpm(display, colorPixmap, maskPixmap);
         XCloseDisplay(display);
         return 1;
@@ -126,7 +129,7 @@ int runX11Overlay() {
     if (!hasArgbVisual &&
         !XMatchVisualInfo(display, screen, DefaultDepth(display, screen),
                           TrueColor, &visualInfo)) {
-        std::cerr << "Cannot find a compatible X11 visual.\n";
+        std::cerr << cppcrosshair::i18n::text("x11.no_visual") << "\n";
         releaseXpm(display, colorPixmap, maskPixmap);
         XCloseDisplay(display);
         return 1;
@@ -145,7 +148,7 @@ int runX11Overlay() {
     attributes.override_redirect = True;
 
     if (!attributes.colormap) {
-        std::cerr << "Cannot create an X11 colormap.\n";
+        std::cerr << cppcrosshair::i18n::text("x11.create_colormap") << "\n";
         releaseXpm(display, colorPixmap, maskPixmap);
         XCloseDisplay(display);
         return 1;
@@ -157,7 +160,7 @@ int runX11Overlay() {
         CWColormap | CWBackPixel | CWBorderPixel | CWOverrideRedirect,
         &attributes);
     if (window == 0) {
-        std::cerr << "Cannot create the X11 overlay window.\n";
+        std::cerr << cppcrosshair::i18n::text("x11.create_window") << "\n";
         XFreeColormap(display, attributes.colormap);
         releaseXpm(display, colorPixmap, maskPixmap);
         XCloseDisplay(display);
@@ -180,7 +183,7 @@ int runX11Overlay() {
             : nullptr;
 
         if (!colorImage || (maskPixmap && !maskImage)) {
-            std::cerr << "Cannot read the crosshair image pixels.\n";
+            std::cerr << cppcrosshair::i18n::text("x11.read_pixels") << "\n";
             if (colorImage) XDestroyImage(colorImage);
             if (maskImage) XDestroyImage(maskImage);
             XDestroyWindow(display, window);
@@ -194,7 +197,7 @@ int runX11Overlay() {
             display, visualInfo.visual, visualInfo.depth, ZPixmap,
             0, nullptr, width, height, 32, 0);
         if (!argbImage) {
-            std::cerr << "Cannot create the transparent X11 image.\n";
+            std::cerr << cppcrosshair::i18n::text("x11.create_argb_image") << "\n";
             XDestroyImage(colorImage);
             if (maskImage) XDestroyImage(maskImage);
             XDestroyWindow(display, window);
@@ -208,7 +211,7 @@ int runX11Overlay() {
             std::calloc(static_cast<std::size_t>(height),
                         static_cast<std::size_t>(argbImage->bytes_per_line)));
         if (!argbImage->data) {
-            std::cerr << "Cannot allocate the transparent X11 image buffer.\n";
+            std::cerr << cppcrosshair::i18n::text("x11.allocate_argb_buffer") << "\n";
             XDestroyImage(argbImage);
             XDestroyImage(colorImage);
             if (maskImage) XDestroyImage(maskImage);
@@ -254,7 +257,7 @@ int runX11Overlay() {
         const Pixmap argbPixmap = XCreatePixmap(
             display, window, width, height, visualInfo.depth);
         if (!argbPixmap) {
-            std::cerr << "Cannot create the transparent X11 pixmap.\n";
+            std::cerr << cppcrosshair::i18n::text("x11.create_argb_pixmap") << "\n";
             XDestroyImage(argbImage);
             XDestroyWindow(display, window);
             XFreeColormap(display, attributes.colormap);
@@ -265,7 +268,7 @@ int runX11Overlay() {
 
         GC graphicsContext = XCreateGC(display, argbPixmap, 0, nullptr);
         if (!graphicsContext) {
-            std::cerr << "Cannot create the X11 graphics context.\n";
+            std::cerr << cppcrosshair::i18n::text("x11.create_gc") << "\n";
             XFreePixmap(display, argbPixmap);
             XDestroyImage(argbImage);
             XDestroyWindow(display, window);
@@ -308,7 +311,7 @@ int runX11Overlay() {
 
     const int server = cppcrosshair::ipc::createServer(Service::Overlay);
     if (server < 0) {
-        std::cerr << "Cannot create the overlay control socket.\n";
+        std::cerr << cppcrosshair::i18n::text("x11.create_socket") << "\n";
         XDestroyWindow(display, window);
         XFreeColormap(display, attributes.colormap);
         XCloseDisplay(display);
@@ -337,6 +340,14 @@ int runX11Overlay() {
                     else XUnmapWindow(display, window);
                     XFlush(display);
                     return std::string("OK ") + (visible ? "visible" : "hidden");
+                }
+                if (command == "RELOAD_LANGUAGE") {
+                    if (auto* application = QCoreApplication::instance()) {
+                        cppcrosshair::i18n::installTranslations(
+                            *application, cppcrosshair::loadConfig().language);
+                        return "OK language reloaded";
+                    }
+                    return "ERR translation app unavailable";
                 }
                 if (command == "STOP") {
                     cppcrosshairOverlayRunning = 0;
