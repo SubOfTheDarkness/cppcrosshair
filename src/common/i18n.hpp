@@ -50,6 +50,7 @@ inline QString effectiveLanguage(const std::string& requested) {
         : QStringLiteral("en");
 }
 
+
 inline bool installTranslations(QCoreApplication& application,
                                 const std::string& requestedLanguage) {
     static QTranslator translator;

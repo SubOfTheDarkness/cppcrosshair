@@ -6,6 +6,7 @@
 
 #include <QImage>
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QPainter>
 #include <QString>
 
@@ -397,9 +398,45 @@ int runWaylandOverlay() {
         }
     }
 
-    const int server = cppcrosshair::ipc::createServer(Service::Overlay);
-    if (server < 0) {
-        std::cerr << cppcrosshair::i18n::text("wayland.create_socket") << "\n";
+    cppcrosshair::ipc::LocalServer server;
+    if (!server.listen(Service::Overlay, [&](const std::string& command) -> std::string {
+            if (command == "STATUS" || command == "PING") {
+                return std::string("OK running backend=wayland ") +
+                       (visible ? "visible" : "hidden");
+            }
+
+            if (command == "SHOW" || command == "HIDE" || command == "TOGGLE") {
+                if (command == "SHOW") visible = true;
+                else if (command == "HIDE") visible = false;
+                else visible = !visible;
+
+                bool success = true;
+                for (auto& surface : surfaces) {
+                    success = attachBuffer(surface) && success;
+                }
+                wl_display_flush(display);
+                if (!success) return "ERR failed to update Wayland surfaces";
+                return std::string("OK ") + (visible ? "visible" : "hidden");
+            }
+
+            if (command == "RELOAD_LANGUAGE") {
+                if (auto* application = QCoreApplication::instance()) {
+                    cppcrosshair::i18n::installTranslations(
+                        *application, cppcrosshair::loadConfig().language);
+                    return "OK language reloaded";
+                }
+                return "ERR translation app unavailable";
+            }
+
+            if (command == "STOP") {
+                cppcrosshairOverlayRunning = 0;
+                return "OK stopping";
+            }
+
+            return "ERR unknown command";
+        })) {
+        std::cerr << cppcrosshair::i18n::text("wayland.create_socket") << ": "
+                  << server.errorString().toStdString() << "\n";
         for (auto& surface : surfaces) destroyOutputSurface(surface);
         for (auto& output : registry.outputs) wl_output_destroy(output->output);
         zwlr_layer_shell_v1_destroy(registry.layerShell);
@@ -415,66 +452,24 @@ int runWaylandOverlay() {
         wl_display_dispatch_pending(display);
         wl_display_flush(display);
 
-        pollfd descriptors[2] = {
-            {server, POLLIN, 0},
-            {waylandFd, POLLIN, 0}
-        };
-        const int ready = poll(descriptors, 2, 20);
+        pollfd descriptor = {waylandFd, POLLIN, 0};
+        const int ready = poll(&descriptor, 1, 20);
         if (ready < 0 && errno != EINTR) {
             break;
         }
 
-        if (descriptors[1].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+        if (descriptor.revents & (POLLERR | POLLHUP | POLLNVAL)) {
             break;
         }
-        if (descriptors[1].revents & POLLIN) {
+        if (descriptor.revents & POLLIN) {
             if (wl_display_dispatch(display) < 0) {
                 break;
             }
         }
 
-        if (descriptors[0].revents & POLLIN) {
-            cppcrosshair::ipc::serveOne(
-                server, 0, [&](const std::string& command) -> std::string {
-                    if (command == "STATUS" || command == "PING") {
-                        return std::string("OK running backend=wayland ") +
-                               (visible ? "visible" : "hidden");
-                    }
-
-                    if (command == "SHOW" || command == "HIDE" || command == "TOGGLE") {
-                        if (command == "SHOW") visible = true;
-                        else if (command == "HIDE") visible = false;
-                        else visible = !visible;
-
-                        bool success = true;
-                        for (auto& surface : surfaces) {
-                            success = attachBuffer(surface) && success;
-                        }
-                        wl_display_flush(display);
-                        if (!success) return "ERR failed to update Wayland surfaces";
-                        return std::string("OK ") + (visible ? "visible" : "hidden");
-                    }
-
-                    if (command == "RELOAD_LANGUAGE") {
-                        if (auto* application = QCoreApplication::instance()) {
-                            cppcrosshair::i18n::installTranslations(
-                                *application, cppcrosshair::loadConfig().language);
-                            return "OK language reloaded";
-                        }
-                        return "ERR translation app unavailable";
-                    }
-
-                    if (command == "STOP") {
-                        cppcrosshairOverlayRunning = 0;
-                        return "OK stopping";
-                    }
-
-                    return "ERR unknown command";
-                });
-        }
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
     }
 
-    cppcrosshair::ipc::closeServer(Service::Overlay, server);
     for (auto& surface : surfaces) destroyOutputSurface(surface);
     for (auto& output : registry.outputs) wl_output_destroy(output->output);
     zwlr_layer_shell_v1_destroy(registry.layerShell);

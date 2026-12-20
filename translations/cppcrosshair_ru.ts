@@ -303,7 +303,7 @@ Log help: 'cppcrosshair overlay log --help'.</source>
   --backend auto|wayland|x11  Выбрать бэкенд отображения
   -h, --help                  Показать эту справку
 
-По умолчанию используется auto: сначала нативный Wayland, затем X11/XWayland.
+По умолчанию используется auto: используется нативный бэкенд, доступный на этой платформе.
 При явном выборе бэкенда автоматического переключения на другой бэкенд нет.
 Справка по журналу: 'cppcrosshair overlay log --help'.</translation>
     </message>
@@ -518,8 +518,8 @@ Without an argument, show the current language setting.</source>
         <translation>Команда 'overlay %1' не принимает параметры.</translation>
     </message>
     <message id="cli.error.backend_requires_value">
-        <source>--backend requires exactly one value: auto, wayland or x11.</source>
-        <translation>Для --backend требуется ровно одно значение: auto, wayland или x11.</translation>
+        <source>--backend requires exactly one value: auto, wayland, x11 or win32.</source>
+        <translation>Для --backend требуется ровно одно значение: auto, wayland, x11 или win32.</translation>
     </message>
     <message id="cli.error.backend_duplicate">
         <source>--backend may only be specified once.</source>
@@ -530,12 +530,12 @@ Without an argument, show the current language setting.</source>
         <translation>Неизвестный параметр оверлея: '%1'.</translation>
     </message>
     <message id="cli.error.backend_invalid">
-        <source>Invalid backend '%1'. Choose auto, wayland or x11.</source>
-        <translation>Недопустимый бэкенд '%1'. Выберите auto, wayland или x11.</translation>
+        <source>Invalid backend '%1'. Choose auto, wayland, x11 or win32.</source>
+        <translation>Недопустимый бэкенд '%1'. Выберите auto, wayland, x11 или win32.</translation>
     </message>
     <message id="cli.error.backend_not_built">
-        <source>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</source>
-        <translation>Бэкенд %1 не включён в эту сборку. Пересоберите проект с -DCPPCROSSHAIR_ENABLE_%2=ON.</translation>
+        <source>The %1 backend was not built into this package.</source>
+        <translation>Бэкенд %1 не включён в эту сборку.</translation>
     </message>
     <message id="cli.overlay.running">
         <source>Overlay is running.</source>
@@ -594,12 +594,12 @@ Without an argument, show the current language setting.</source>
         <translation>Использование: cppcrosshair-overlay [--backend auto|wayland|x11]</translation>
     </message>
     <message id="overlay.backend_not_built">
-        <source>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</source>
-        <translation>Бэкенд %1 не включён в эту сборку. Пересоберите проект с -DCPPCROSSHAIR_ENABLE_%2=ON.</translation>
+        <source>The %1 backend was not built into this package.</source>
+        <translation>Бэкенд %1 не включён в эту сборку.</translation>
     </message>
     <message id="overlay.backend.invalid">
-        <source>Invalid backend '%1'. Choose auto, wayland or x11.</source>
-        <translation>Недопустимый бэкенд '%1'. Выберите auto, wayland или x11.</translation>
+        <source>Invalid backend '%1'. Choose auto, wayland, x11 or win32.</source>
+        <translation>Недопустимый бэкенд '%1'. Выберите auto, wayland, x11 или win32.</translation>
     </message>
     <message id="overlay.wayland_display_unset">
         <source>Wayland backend was requested, but WAYLAND_DISPLAY is not set.</source>

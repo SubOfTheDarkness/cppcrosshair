@@ -1,28 +1,21 @@
 #include "ipc.hpp"
 #include "config.hpp"
 #include "i18n.hpp"
+#include "process-manager.hpp"
 
 #include <QCoreApplication>
-#include <QString>
+#include <QFile>
+#include <QFileDevice>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QEventLoop>
+#include <QThread>
+#include <QTimer>
 
 #include <algorithm>
-#include <cerrno>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <deque>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <poll.h>
 #include <string>
-#include <sys/inotify.h>
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <unistd.h>
 #include <vector>
 
 #ifndef CPP_CROSSHAIR_VERSION
@@ -41,6 +34,10 @@
 #define CPP_CROSSHAIR_HAS_WAYLAND 0
 #endif
 
+#ifndef CPP_CROSSHAIR_HAS_WINDOWS
+#define CPP_CROSSHAIR_HAS_WINDOWS 0
+#endif
+
 namespace {
 
 using cppcrosshair::ipc::Service;
@@ -56,6 +53,9 @@ bool backendBuilt(const std::string& backend) {
     if (backend == "wayland") {
         return CPP_CROSSHAIR_HAS_WAYLAND != 0;
     }
+    if (backend == "win32") {
+        return CPP_CROSSHAIR_HAS_WINDOWS != 0;
+    }
     return backend == "auto";
 }
 
@@ -66,6 +66,9 @@ void printCompiledBackends(std::ostream& output) {
 #endif
 #if CPP_CROSSHAIR_HAS_WAYLAND
     output << " Wayland";
+#endif
+#if CPP_CROSSHAIR_HAS_WINDOWS
+    output << " Win32";
 #endif
     output << "\n";
 }
@@ -81,7 +84,16 @@ void printEditorHelp() {
 }
 
 void printOverlayHelp() {
-    std::cout << cppcrosshair::i18n::text("cli.help.overlay") << "\n";
+    std::string help = cppcrosshair::i18n::text("cli.help.overlay");
+#if CPP_CROSSHAIR_HAS_WINDOWS
+    const std::string linuxBackends = "auto|wayland|x11";
+    const std::string windowsBackends = "auto|win32";
+    const auto backendList = help.find(linuxBackends);
+    if (backendList != std::string::npos) {
+        help.replace(backendList, linuxBackends.size(), windowsBackends);
+    }
+#endif
+    std::cout << help << "\n";
 }
 
 void printLogHelp(Service service) {
@@ -102,126 +114,14 @@ void printOverlayVisibilityResponse(const std::string& response) {
     }
 }
 
-std::filesystem::path currentExecutable() {
-    char buffer[PATH_MAX] = {};
-    const ssize_t length = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
-    if (length <= 0) {
-        return {};
-    }
-    buffer[length] = '\0';
-    return std::filesystem::path(buffer);
+QString logFile(Service service) {
+    return cppcrosshair::AppPaths::logFile(
+        QString::fromLatin1(cppcrosshair::ipc::serviceName(service)));
 }
 
-std::filesystem::path componentExecutable(Service service) {
-    const std::string name = service == Service::Overlay
-        ? "cppcrosshair-overlay"
-        : "cppcrosshair-editor";
-
-    const std::filesystem::path executable = currentExecutable();
-    if (!executable.empty()) {
-        const auto besideManager = executable.parent_path() / name;
-        if (access(besideManager.c_str(), X_OK) == 0) {
-            return besideManager;
-        }
-
-        const auto prefix = executable.parent_path().parent_path();
-        const auto installedComponent =
-            prefix / CPP_CROSSHAIR_LIBEXECDIR_REL / name;
-        if (access(installedComponent.c_str(), X_OK) == 0) {
-            return installedComponent;
-        }
-    }
-
-    return {};
-}
-
-std::filesystem::path logFile(Service service) {
-    const char* stateHome = std::getenv("XDG_STATE_HOME");
-    std::filesystem::path base;
-
-    if (stateHome && *stateHome) {
-        base = stateHome;
-    } else {
-        const char* home = std::getenv("HOME");
-        base = home && *home ? std::filesystem::path(home) / ".local/state"
-                             : std::filesystem::path("/tmp");
-    }
-
-    base /= "cppcrosshair";
-    std::error_code error;
-    std::filesystem::create_directories(base, error);
-    if (!error) {
-        chmod(base.c_str(), 0700);
-    }
-
-    return base / (std::string(cppcrosshair::ipc::serviceName(service)) + ".log");
-}
-
-pid_t spawnComponent(Service service, const std::string& backend = "auto") {
-    const auto executable = componentExecutable(service);
-    if (executable.empty()) {
-        std::cerr << cppcrosshair::i18n::format(
-            "cli.error.cannot_locate_component",
-            std::string(cppcrosshair::ipc::serviceName(service))) << "\n";
-        return -1;
-    }
-
-    const pid_t child = fork();
-    if (child < 0) {
-        std::cerr << cppcrosshair::i18n::format(
-            "cli.error.cannot_start_component", std::string(std::strerror(errno))) << "\n";
-        return -1;
-    }
-
-    if (child == 0) {
-        setsid();
-
-        const int nullFd = open("/dev/null", O_RDONLY);
-        if (nullFd >= 0) {
-            dup2(nullFd, STDIN_FILENO);
-            close(nullFd);
-        }
-
-        const auto log = logFile(service);
-        // Keep one log file per component: a new process starts with an empty file.
-        if (unlink(log.c_str()) != 0 && errno != ENOENT) {
-            const std::string message = cppcrosshair::i18n::format(
-                "cli.log.remove_failed", log.string(),
-                std::string(std::strerror(errno)));
-            dprintf(STDERR_FILENO, "%s\n", message.c_str());
-        }
-
-        const int logFd = open(
-            log.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_APPEND | O_CLOEXEC, 0600);
-        if (logFd >= 0) {
-            dup2(logFd, STDOUT_FILENO);
-            dup2(logFd, STDERR_FILENO);
-            close(logFd);
-        } else {
-            const std::string message = cppcrosshair::i18n::format(
-                "cli.log.create_failed", log.string(),
-                std::string(std::strerror(errno)));
-            dprintf(STDERR_FILENO, "%s\n", message.c_str());
-            const int outputFd = open("/dev/null", O_WRONLY);
-            if (outputFd >= 0) {
-                dup2(outputFd, STDOUT_FILENO);
-                dup2(outputFd, STDERR_FILENO);
-                close(outputFd);
-            }
-        }
-
-        const std::string path = executable.string();
-        const std::string argumentZero = executable.filename().string();
-        if (service == Service::Overlay) {
-            execl(path.c_str(), argumentZero.c_str(),
-                  "--backend", backend.c_str(), static_cast<char*>(nullptr));
-        } else {
-            execl(path.c_str(), argumentZero.c_str(), static_cast<char*>(nullptr));
-        }
-        _exit(127);
-    }
-
-    return child;
+std::string toUtf8(const QString& value) {
+    const QByteArray bytes = value.toUtf8();
+    return std::string(bytes.constData(), static_cast<std::size_t>(bytes.size()));
 }
 
 bool queryStatus(Service service, std::string& response, int timeoutMs = 1200) {
@@ -229,20 +129,12 @@ bool queryStatus(Service service, std::string& response, int timeoutMs = 1200) {
            response.rfind("OK", 0) == 0;
 }
 
-bool waitForService(Service service, pid_t child, std::string& response) {
+bool waitForService(Service service, std::string& response) {
     for (int attempt = 0; attempt < 60; ++attempt) {
         if (queryStatus(service, response)) {
             return true;
         }
-
-        if (child > 0) {
-            int status = 0;
-            if (waitpid(child, &status, WNOHANG) == child) {
-                child = -1;
-            }
-        }
-
-        usleep(50000);
+        QThread::msleep(50);
     }
     return false;
 }
@@ -263,16 +155,21 @@ bool ensureRunning(Service service, bool activateEditor = false,
         return true;
     }
 
-    const pid_t child = spawnComponent(service, overlayBackend);
-    if (child < 0) {
+    QString startError;
+    const QString backend = service == Service::Overlay
+        ? QString::fromStdString(overlayBackend)
+        : QString{};
+    if (!cppcrosshair::ProcessManager::startDetached(service, backend, &startError)) {
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.cannot_start_component", toUtf8(startError)) << "\n";
         return false;
     }
 
-    if (!waitForService(service, child, response)) {
+    if (!waitForService(service, response)) {
         std::cerr << cppcrosshair::i18n::format(
             "cli.error.component_not_ready",
             std::string(cppcrosshair::ipc::serviceName(service)),
-            logFile(service).string()) << "\n";
+            toUtf8(logFile(service))) << "\n";
         return false;
     }
 
@@ -301,7 +198,7 @@ bool stopService(Service service) {
         if (!queryStatus(service, response, 150)) {
             return true;
         }
-        usleep(25000);
+        QThread::msleep(25);
     }
 
     std::cerr << cppcrosshair::i18n::format(
@@ -328,251 +225,216 @@ int showStatus(Service service, const std::string& label) {
 }
 
 int printLog(Service service) {
-    const auto path = logFile(service);
-    std::ifstream input(path, std::ios::binary);
-    if (!input) {
+    const QString path = logFile(service);
+    QFile input(path);
+    if (path.isEmpty() || !input.open(QIODevice::ReadOnly)) {
         std::cerr << cppcrosshair::i18n::format(
             "cli.log.missing",
-            std::string(cppcrosshair::ipc::serviceName(service)), path.string()) << "\n";
+            std::string(cppcrosshair::ipc::serviceName(service)), toUtf8(path)) << "\n";
         return 1;
     }
 
-    std::cout << input.rdbuf();
-    if (input.bad()) {
-        std::cerr << cppcrosshair::i18n::format(
-            "cli.log.read_failed", path.string()) << "\n";
-        return 1;
-    }
-    return 0;
-}
-
-off_t printLastLogLines(int fd, std::size_t lineLimit) {
-    struct stat info {};
-    if (fstat(fd, &info) != 0) {
-        return 0;
-    }
-
-    std::deque<std::string> lines;
-    std::string currentLine;
-    char buffer[4096];
-    off_t position = 0;
-
-    while (position < info.st_size) {
-        const std::size_t wanted = static_cast<std::size_t>(
-            std::min<off_t>(static_cast<off_t>(sizeof(buffer)), info.st_size - position));
-        const ssize_t count = pread(fd, buffer, wanted, position);
-        if (count < 0) {
-            if (errno == EINTR) {
-                continue;
+    while (!input.atEnd()) {
+        const QByteArray chunk = input.read(8192);
+        if (chunk.isEmpty()) {
+            if (input.error() != QFileDevice::NoError) {
+                std::cerr << cppcrosshair::i18n::format(
+                    "cli.log.read_failed", toUtf8(path)) << "\n";
+                return 1;
             }
             break;
         }
-        if (count == 0) {
+        std::cout.write(chunk.constData(), chunk.size());
+    }
+
+    return input.error() == QFileDevice::NoError ? 0 : 1;
+}
+
+qint64 printLastLogLines(QFile& file, std::size_t lineLimit) {
+    if (!file.seek(0)) {
+        return 0;
+    }
+
+    std::deque<QByteArray> lines;
+    QByteArray currentLine;
+    while (!file.atEnd()) {
+        const QByteArray chunk = file.read(4096);
+        if (chunk.isEmpty()) {
+            if (file.error() != QFileDevice::NoError) {
+                break;
+            }
             break;
         }
 
-        for (ssize_t index = 0; index < count; ++index) {
-            if (buffer[index] == '\n') {
+        for (const char character : chunk) {
+            if (character == '\n') {
                 lines.push_back(currentLine);
                 currentLine.clear();
                 if (lines.size() > lineLimit) {
                     lines.pop_front();
                 }
             } else {
-                currentLine.push_back(buffer[index]);
+                currentLine.append(character);
             }
         }
-        position += count;
     }
 
-    if (!currentLine.empty()) {
+    if (!currentLine.isEmpty()) {
         lines.push_back(currentLine);
         if (lines.size() > lineLimit) {
             lines.pop_front();
         }
     }
 
-    for (const auto& line : lines) {
-        std::cout << line << '\n';
+    for (const QByteArray& line : lines) {
+        std::cout.write(line.constData(), line.size());
+        std::cout << '\n';
     }
     std::cout.flush();
-    return info.st_size;
+
+    const qint64 end = file.size();
+    file.seek(end);
+    return end;
 }
 
-bool printAppendedLogData(int fd, off_t& offset) {
-    struct stat info {};
-    if (fstat(fd, &info) != 0) {
+bool printAppendedLogData(QFile& file, qint64& offset) {
+    const qint64 size = file.size();
+    if (size < 0) {
         return false;
     }
 
-    // Also handle a same-inode truncation, although normal starts replace the file.
-    if (info.st_size < offset) {
+    // A component restart can truncate the existing file without replacing it.
+    if (size < offset) {
         offset = 0;
     }
+    if (!file.seek(offset)) {
+        return false;
+    }
 
-    char buffer[8192];
-    while (offset < info.st_size) {
-        const std::size_t wanted = static_cast<std::size_t>(
-            std::min<off_t>(static_cast<off_t>(sizeof(buffer)), info.st_size - offset));
-        const ssize_t count = pread(fd, buffer, wanted, offset);
-        if (count < 0) {
-            if (errno == EINTR) {
-                continue;
+    while (!file.atEnd()) {
+        const QByteArray chunk = file.read(8192);
+        if (chunk.isEmpty()) {
+            if (file.error() != QFileDevice::NoError) {
+                return false;
             }
-            return false;
-        }
-        if (count == 0) {
             break;
         }
 
-        std::cout.write(buffer, count);
+        std::cout.write(chunk.constData(), chunk.size());
         std::cout.flush();
-        offset += count;
+        offset = file.pos();
     }
-    return true;
+
+    return file.error() == QFileDevice::NoError;
 }
 
 int followLog(Service service) {
-    const auto path = logFile(service);
-    const auto directory = path.parent_path();
-
-    const int notifyFd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
-    if (notifyFd < 0) {
+    const QString path = logFile(service);
+    const QString directory = QFileInfo(path).absolutePath();
+    if (path.isEmpty() || !cppcrosshair::AppPaths::ensureDirectory(directory)) {
         std::cerr << cppcrosshair::i18n::format(
-            "cli.log.follow_init_failed", std::string(std::strerror(errno))) << "\n";
+            "cli.log.follow_init_failed", std::string("could not prepare log directory")) << "\n";
         return 1;
     }
 
-    const int directoryWatch = inotify_add_watch(
-        notifyFd, directory.c_str(), IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO);
-    if (directoryWatch < 0) {
+    QFileSystemWatcher watcher;
+    if (!watcher.addPath(directory)) {
         std::cerr << cppcrosshair::i18n::format(
-            "cli.log.watch_directory_failed",
-            directory.string(), std::string(std::strerror(errno))) << "\n";
-        close(notifyFd);
+            "cli.log.watch_directory_failed", toUtf8(directory),
+            std::string("file system watch could not be created")) << "\n";
         return 1;
     }
 
-    int logFd = -1;
-    int fileWatch = -1;
-    off_t offset = 0;
-    bool hasAttachedBefore = false;
+    QFile file(path);
+    qint64 offset = 0;
+    bool attachedBefore = false;
+    bool reopenRequested = false;
+    bool watchingFile = false;
 
-    const auto detachLog = [&]() {
-        if (fileWatch >= 0) {
-            inotify_rm_watch(notifyFd, fileWatch);
-            fileWatch = -1;
+    const auto attachCurrentLog = [&]() -> bool {
+        if (file.isOpen()) {
+            file.close();
         }
-        if (logFd >= 0) {
-            close(logFd);
-            logFd = -1;
-        }
-        offset = 0;
-    };
-
-    const auto attachCurrentLog = [&]() {
-        struct stat pathInfo {};
-        if (stat(path.c_str(), &pathInfo) != 0) {
-            if (errno != ENOENT) {
-                std::cerr << cppcrosshair::i18n::format(
-                    "cli.log.inspect_failed",
-                    path.string(), std::string(std::strerror(errno))) << "\n";
-            }
-            detachLog();
-            return;
+        if (!QFileInfo::exists(path)) {
+            offset = 0;
+            watchingFile = false;
+            return false;
         }
 
-        if (logFd >= 0) {
-            struct stat openInfo {};
-            if (fstat(logFd, &openInfo) == 0 &&
-                openInfo.st_dev == pathInfo.st_dev &&
-                openInfo.st_ino == pathInfo.st_ino) {
-                return;
-            }
-            detachLog();
+        file.setFileName(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            std::cerr << cppcrosshair::i18n::format(
+                "cli.log.open_failed", toUtf8(path),
+                toUtf8(file.errorString())) << "\n";
+            return false;
         }
 
-        logFd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
-        if (logFd < 0) {
-            if (errno != ENOENT) {
-                std::cerr << cppcrosshair::i18n::format(
-                    "cli.log.open_failed",
-                    path.string(), std::string(std::strerror(errno))) << "\n";
-            }
-            return;
-        }
-
-        fileWatch = inotify_add_watch(
-            notifyFd, path.c_str(),
-            IN_MODIFY | IN_ATTRIB | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_MOVE_SELF);
-
-        if (!hasAttachedBefore) {
-            offset = printLastLogLines(logFd, 10);
-            hasAttachedBefore = true;
+        watchingFile = watcher.files().contains(path) || watcher.addPath(path);
+        if (!attachedBefore) {
+            offset = printLastLogLines(file, 10);
+            attachedBefore = true;
         } else {
             offset = 0;
-            if (!printAppendedLogData(logFd, offset)) {
+            if (!printAppendedLogData(file, offset)) {
                 std::cerr << cppcrosshair::i18n::format(
-                    "cli.log.read_failed", path.string()) << "\n";
+                    "cli.log.read_failed", toUtf8(path)) << "\n";
+                return false;
             }
         }
+        return true;
     };
 
-    attachCurrentLog();
-    if (logFd < 0) {
+    if (!attachCurrentLog()) {
         std::cout << cppcrosshair::i18n::format(
-            "cli.log.waiting", path.string()) << "\n";
+            "cli.log.waiting", toUtf8(path)) << "\n";
         std::cout.flush();
     }
 
-    alignas(inotify_event) char events[4096];
-    while (true) {
-        pollfd descriptor {};
-        descriptor.fd = notifyFd;
-        descriptor.events = POLLIN;
+    QObject::connect(&watcher, &QFileSystemWatcher::fileChanged,
+                     &watcher, [&](const QString&) {
+        // QFileSystemWatcher drops a file watch after replacement/removal.
+        // Appends are detected by the short polling interval below.
+        if (!watcher.files().contains(path)) {
+            reopenRequested = true;
+        }
+    });
 
-        const int ready = poll(&descriptor, 1, -1);
-        if (ready < 0) {
-            if (errno == EINTR) {
-                continue;
+    QObject::connect(&watcher, &QFileSystemWatcher::directoryChanged,
+                     &watcher, [&](const QString&) {
+        if (!QFileInfo::exists(path)) {
+            if (file.isOpen()) {
+                file.close();
             }
-            std::cerr << cppcrosshair::i18n::format(
-                "cli.log.wait_error", std::string(std::strerror(errno))) << "\n";
-            detachLog();
-            close(notifyFd);
-            return 1;
+            watchingFile = false;
+            offset = 0;
+        } else if (!watchingFile || !watcher.files().contains(path)) {
+            reopenRequested = true;
+        }
+    });
+
+    QEventLoop eventLoop;
+    QTimer timer;
+    timer.setInterval(100);
+    QObject::connect(&timer, &QTimer::timeout, &eventLoop, [&]() {
+        if (reopenRequested) {
+            reopenRequested = false;
+            attachCurrentLog();
+        } else if (!file.isOpen() && QFileInfo::exists(path)) {
+            attachCurrentLog();
         }
 
-        if (descriptor.revents & POLLIN) {
-            while (true) {
-                const ssize_t count = read(notifyFd, events, sizeof(events));
-                if (count < 0) {
-                    if (errno == EINTR) {
-                        continue;
-                    }
-                    if (errno == EAGAIN) {
-                        break;
-                    }
-                    std::cerr << cppcrosshair::i18n::format(
-                        "cli.log.notification_error",
-                        std::string(std::strerror(errno))) << "\n";
-                    detachLog();
-                    close(notifyFd);
-                    return 1;
-                }
-                if (count == 0) {
-                    break;
-                }
+        if (file.isOpen()) {
+            if (!printAppendedLogData(file, offset)) {
+                std::cerr << cppcrosshair::i18n::format(
+                    "cli.log.read_failed", toUtf8(path)) << "\n";
+                file.close();
+                watchingFile = false;
+                offset = 0;
             }
         }
-
-        attachCurrentLog();
-        if (logFd >= 0 && !printAppendedLogData(logFd, offset)) {
-            std::cerr << cppcrosshair::i18n::format(
-                "cli.log.read_failed", path.string()) << "\n";
-            detachLog();
-        }
-    }
+    });
+    timer.start();
+    return eventLoop.exec();
 }
 
 int handleLog(Service service, int argc, char* argv[], int firstArgument) {
@@ -796,7 +658,8 @@ int handleOverlay(int argc, char* argv[]) {
             return 2;
         }
 
-        if (value != "auto" && value != "wayland" && value != "x11") {
+        if (value != "auto" && value != "wayland" &&
+            value != "x11" && value != "win32") {
             std::cerr << cppcrosshair::i18n::format(
                 "cli.error.backend_invalid", value) << "\n"
                       << cppcrosshair::i18n::format(
@@ -808,8 +671,7 @@ int handleOverlay(int argc, char* argv[]) {
 
     if (backendOptionSpecified && backend != "auto" && !backendBuilt(backend)) {
         std::cerr << cppcrosshair::i18n::format(
-            "cli.error.backend_not_built", backend,
-            backend == "wayland" ? std::string("WAYLAND") : std::string("X11")) << "\n";
+            "cli.error.backend_not_built", backend) << "\n";
         return 1;
     }
 

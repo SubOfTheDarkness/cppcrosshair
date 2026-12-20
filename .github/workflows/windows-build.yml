@@ -1,0 +1,94 @@
+name: Windows build (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    name: Windows x64 / MSVC 2022
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qttools
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:QT_ROOT_DIR)) {
+            throw "install-qt-action did not provide QT_ROOT_DIR"
+          }
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" -DCPPCROSSHAIR_ENABLE_WIN32=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Install to staging directory
+        shell: pwsh
+        run: |
+          $stage = Join-Path $PWD "dist\windows"
+          cmake --install build --config Release --prefix $stage
+          if ($LASTEXITCODE -ne 0) { throw "cmake --install failed" }
+          $bin = Join-Path $stage "bin"
+          foreach ($name in @("cppcrosshair.exe", "cppcrosshair-editor.exe", "cppcrosshair-overlay.exe")) {
+            if (-not (Test-Path (Join-Path $bin $name))) {
+              throw "Installed executable is missing: $name"
+            }
+          }
+          "CPP_CROSSHAIR_STAGE=$stage" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Deploy Qt runtime
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:CPP_CROSSHAIR_STAGE "bin"
+          foreach ($name in @("cppcrosshair.exe", "cppcrosshair-editor.exe", "cppcrosshair-overlay.exe")) {
+            $exe = Join-Path $bin $name
+            windeployqt --release --compiler-runtime --dir $bin $exe
+            if ($LASTEXITCODE -ne 0) { throw "windeployqt failed for $name" }
+          }
+          if (-not (Test-Path (Join-Path $bin "platforms\qwindows.dll"))) {
+            throw "Qt Windows platform plugin was not deployed"
+          }
+
+      - name: Smoke test CLI
+        shell: pwsh
+        run: |
+          $cli = Join-Path $env:CPP_CROSSHAIR_STAGE "bin\cppcrosshair.exe"
+          $version = & $cli --version 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch "CppCrosshair") {
+            throw "CLI version smoke test failed: $version"
+          }
+          $help = & $cli --help 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0 -or $help -notmatch "Win32") {
+            throw "CLI backend smoke test failed: $help"
+          }
+
+      - name: Create portable ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path (Join-Path $env:CPP_CROSSHAIR_STAGE "*") -DestinationPath (Join-Path $PWD "dist\CppCrosshair-windows-x64.zip") -Force
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cppcrosshair-windows-x64-${{ github.ref_name }}
+          path: dist/CppCrosshair-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
