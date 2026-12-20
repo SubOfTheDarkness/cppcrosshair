@@ -33,7 +33,18 @@ tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/bin/cppcrosshair$'
 tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/libexec/cppcrosshair/cppcrosshair-overlay$'
 tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgname = cppcrosshair"
 
-echo "Checking AppImage startup..."
-APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --version | grep -F "CppCrosshair $VERSION"
+echo "Checking AppImage contents and bundled CLI..."
+APPIMAGE_TMP="$(mktemp -d)"
+trap 'rm -rf "$APPIMAGE_TMP"' EXIT
+(
+    cd "$APPIMAGE_TMP"
+    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --appimage-extract >/dev/null
+)
+APPDIR="$APPIMAGE_TMP/squashfs-root"
+test -x "$APPDIR/usr/bin/cppcrosshair"
+test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
+test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
+"$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
+"$APPDIR/usr/bin/cppcrosshair" help >/dev/null
 
 echo "All release artifacts passed metadata and startup checks."
