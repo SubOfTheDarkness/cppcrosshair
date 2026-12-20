@@ -19,7 +19,6 @@ inline std::string text(const char* id) {
     return qt(id).toUtf8().toStdString();
 }
 
-
 inline QString toQString(const QString& value) {
     return value;
 }

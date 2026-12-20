@@ -101,7 +101,7 @@ inline bool saveConfig(const Config& config) {
     output << "language = " << fromUtf8(config.language) << "\n";
     output << "\n[Overlay]\n";
     output << "xpm_path = "
-           << QDir::toNativeSeparators(fromUtf8(config.xpmPath)) << "\n";
+           << QDir::fromNativeSeparators(fromUtf8(config.xpmPath)) << "\n";
     output << "offset_x = " << config.offsetX << "\n";
     output << "offset_y = " << config.offsetY << "\n";
     output.flush();

@@ -14,6 +14,7 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QImage>
+#include <QTimer>
 #include <QString>
 
 #include <cstring>
@@ -376,7 +377,8 @@ int runWin32Overlay() {
             }
 
             if (command == "STOP") {
-                window.closeRequested();
+                QTimer::singleShot(10, QCoreApplication::instance(),
+                                   [&window]() { window.closeRequested(); });
                 return "OK stopping";
             }
 
