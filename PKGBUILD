@@ -12,9 +12,7 @@ makedepends=('cmake' 'pkgconf' 'qt6-tools' 'libxrender' 'wayland')
 options=('!debug')
 
 build() {
-  cmake -B build -S "$startdir" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/usr
+  cmake -B build -S "$startdir" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build build
 }
 package() {
