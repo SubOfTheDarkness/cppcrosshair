@@ -164,6 +164,8 @@ set(CPPCROSSHAIR_TRANSLATION_TS_FILES
 )
 set_source_files_properties(${CPPCROSSHAIR_TRANSLATION_TS_FILES}
     PROPERTIES OUTPUT_LOCATION "${CMAKE_CURRENT_BINARY_DIR}/translations")
+# Qt 6.10+ detects ID-based entries by their empty TS context. Keep the
+# catalogue context names empty; -idbased is still needed by older Qt 6.
 qt_add_translations(cppcrosshair
     TS_FILES ${CPPCROSSHAIR_TRANSLATION_TS_FILES}
     SOURCES
