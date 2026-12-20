@@ -1,0 +1,45 @@
+name: Linux build
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential cmake pkg-config qt6-base-dev \
+            libx11-dev libxext-dev libxpm-dev \
+            libwayland-dev libwayland-bin
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+
+      - name: Build all components
+        run: cmake --build build --parallel 2
+
+      - name: Stage installation
+        run: |
+          stage="$RUNNER_TEMP/cppcrosshair-stage"
+          DESTDIR="$stage" cmake --install build --component app
+          test -x "$stage/usr/bin/cppcrosshair"
+          test -x "$(find "$stage/usr" -type f -name cppcrosshair-overlay -print -quit)"
+          test -x "$(find "$stage/usr" -type f -name cppcrosshair-editor -print -quit)"
+
+      - name: CLI smoke test
+        run: |
+          stage="$RUNNER_TEMP/cppcrosshair-stage"
+          "$stage/usr/bin/cppcrosshair" --version
+          "$stage/usr/bin/cppcrosshair" help
