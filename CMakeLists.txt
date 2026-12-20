@@ -170,7 +170,6 @@ qt_add_translations(cppcrosshair
     SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/common/translation-ids.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/editor/overlay_editor_window.ui"
-    RESOURCE_PREFIX "/cppcrosshair/i18n"
     QM_FILES_OUTPUT_VARIABLE CPPCROSSHAIR_QM_FILES
     LRELEASE_OPTIONS "-idbased"
 )
