@@ -95,8 +95,10 @@ void printOverlayVisibilityResponse(const std::string& response) {
         std::cout << cppcrosshair::i18n::text("cli.overlay.visible") << "\n";
     } else if (response == "OK hidden") {
         std::cout << cppcrosshair::i18n::text("cli.overlay.hidden") << "\n";
+    } else if (response.rfind("ERR ", 0) == 0) {
+        std::cerr << response << "\n";
     } else {
-        printOverlayVisibilityResponse(response);
+        std::cout << response << "\n";
     }
 }
 
