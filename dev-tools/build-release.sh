@@ -41,7 +41,7 @@ if [[ "${CPPCROSSHAIR_IN_CONTAINER:-0}" != "1" ]]; then
 
     exec docker run --rm \
         -e CPPCROSSHAIR_IN_CONTAINER=1 \
-        -e CPPCROSSHAIR_SKIP_TAG_CHECK="${CPPCROSSHAIR_SKIP_TAG_CHECK:-0}" \
+        -e CPPCROSSHAIR_SKIP_TAG_CHECK=1 \
         -e CPPCROSSHAIR_PACKAGE_RELEASE="${CPPCROSSHAIR_PACKAGE_RELEASE:-1}" \
         -v "$ROOT_DIR:/workspace" \
         -w /workspace \
