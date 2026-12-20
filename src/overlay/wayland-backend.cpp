@@ -325,8 +325,7 @@ int runWaylandOverlay() {
         state.surface = wl_compositor_create_surface(registry.compositor);
         state.scale = output->scale;
         if (state.scale > 1 && registry.compositorVersion < 3) {
-            std::cerr << "The compositor does not support buffer scaling; "
-                         "using 1:1 output coordinates.\n";
+            std::cerr << cppcrosshair::i18n::text("wayland.buffer_scaling") << "\n";
             state.scale = 1;
         }
         state.logicalWidth = std::max(1, pixelWidth / state.scale);
