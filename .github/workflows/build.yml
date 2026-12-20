@@ -1,0 +1,415 @@
+name: Linux build
+
+on:
+  push:
+    branches: [develop]
+    tags: ["v*"]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: both-backends
+            x11: ON
+            wayland: ON
+            missing_backend: none
+          - name: x11-only
+            x11: ON
+            wayland: OFF
+            missing_backend: wayland
+          - name: wayland-only
+            x11: OFF
+            wayland: ON
+            missing_backend: x11
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential cmake pkg-config qt6-base-dev qt6-tools-dev \
+            libx11-dev libxext-dev libxpm-dev libxrender-dev \
+            libwayland-dev libwayland-bin
+
+      - name: Validate maintainer scripts
+        run: bash -n dev-tools/*.sh
+
+      - name: Verify that disabling both backends is rejected
+        run: |
+          if cmake -S . -B build-no-backends \
+              -DCPPCROSSHAIR_ENABLE_X11=OFF \
+              -DCPPCROSSHAIR_ENABLE_WAYLAND=OFF \
+              > build-no-backends.log 2>&1; then
+            echo "CMake unexpectedly accepted a build with no overlay backend."
+            exit 1
+          fi
+          grep -F "At least one overlay backend must be enabled." build-no-backends.log
+
+      - name: Configure selected backend combination
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCPPCROSSHAIR_ENABLE_X11=${{ matrix.x11 }} \
+            -DCPPCROSSHAIR_ENABLE_WAYLAND=${{ matrix.wayland }}
+
+      - name: Build all components
+        run: cmake --build build --parallel 2
+
+      - name: Verify ID-based translation catalogue format
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          for path in (Path("translations/cppcrosshair_en.ts"), Path("translations/cppcrosshair_ru.ts")):
+              root = ET.parse(path).getroot()
+              contexts = root.findall("context")
+              if len(contexts) != 1 or (contexts[0].findtext("name") or "") != "":
+                  raise SystemExit(f"{path}: ID-based messages must use one empty TS context")
+              messages = contexts[0].findall("message")
+              if not messages or any(not message.get("id") for message in messages):
+                  raise SystemExit(f"{path}: every translation message must have a stable ID")
+              if any(message.find("translation") is None for message in messages):
+                  raise SystemExit(f"{path}: a message is missing its translation element")
+              print(f"{path}: {len(messages)} ID-based messages")
+          PY
+
+      - name: Verify editor UI uses explicit translation IDs
+        run: |
+          grep -F 'void EditorWindow::retranslateUi()' src/editor/editor-window.cpp
+          grep -F 'i18n::qt("editor.tab.settings")' src/editor/editor-window.cpp
+          grep -F 'i18n::qt("editor.language.label")' src/editor/editor-window.cpp
+          ! grep -F 'ui->retranslateUi(this)' src/editor/editor-window.cpp
+
+      - name: Build and inspect Debian package
+        run: |
+          cmake --build build --target package
+          deb="$(find build -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$deb"
+          version="$(tr -d '[:space:]' < VERSION)"
+          test "$(dpkg-deb -f "$deb" Package)" = "cppcrosshair"
+          test "$(dpkg-deb -f "$deb" Version)" = "$version"
+          test "$(dpkg-deb -f "$deb" Architecture)" = "amd64"
+          depends="$(dpkg-deb -f "$deb" Depends)"
+          echo "Package dependencies: $depends"
+          conflicts="$(dpkg-deb -f "$deb" Conflicts)"
+          [[ "$conflicts" == *"cppcrosshair-toolkit"* ]]
+          [[ "$conflicts" == *"cppcrosshair-toolkit-git"* ]]
+
+          if [[ "${{ matrix.x11 }}" == "ON" ]]; then
+            [[ "$depends" == *"libx11-6"* ]]
+            [[ "$depends" == *"libxrender1"* ]]
+          else
+            [[ "$depends" != *"libx11-6"* ]]
+            [[ "$depends" != *"libxrender1"* ]]
+          fi
+
+          if [[ "${{ matrix.wayland }}" == "ON" ]]; then
+            [[ "$depends" == *"libwayland-client0"* ]]
+          else
+            [[ "$depends" != *"libwayland-client0"* ]]
+          fi
+
+      - name: Stage installation
+        run: |
+          stage="$RUNNER_TEMP/cppcrosshair-stage"
+          DESTDIR="$stage" cmake --install build --component app
+          test -x "$stage/usr/bin/cppcrosshair"
+          test -x "$stage/usr/libexec/cppcrosshair/cppcrosshair-overlay"
+          test -x "$stage/usr/libexec/cppcrosshair/cppcrosshair-editor"
+          test -f "$stage/usr/share/licenses/cppcrosshair/LICENSE"
+          test -f "$stage/usr/share/man/man1/cppcrosshair.1"
+          test -f "$stage/usr/share/man/ru/man1/cppcrosshair.1"
+
+      - name: Test CLI help, errors, logs and compiled backends
+        env:
+          MATRIX_X11: ${{ matrix.x11 }}
+          MATRIX_WAYLAND: ${{ matrix.wayland }}
+          MISSING_BACKEND: ${{ matrix.missing_backend }}
+        run: |
+          manager="$RUNNER_TEMP/cppcrosshair-stage/usr/bin/cppcrosshair"
+          overlay="$RUNNER_TEMP/cppcrosshair-stage/usr/libexec/cppcrosshair/cppcrosshair-overlay"
+          version="$(tr -d '[:space:]' < VERSION)"
+
+          test "$("$manager" --version)" = "CppCrosshair $version"
+
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/cppcrosshair-language-config"
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/cppcrosshair-runtime"
+          mkdir -p "$XDG_RUNTIME_DIR/cppcrosshair"
+          chmod 700 "$XDG_RUNTIME_DIR" "$XDG_RUNTIME_DIR/cppcrosshair"
+
+          language_ru="$("$manager" language ru)"
+          grep -F "Язык изменён: русский." <<< "$language_ru"
+          ru_help="$("$manager" help)"
+          grep -F "Использование: cppcrosshair" <<< "$ru_help"
+          grep -F "Команды:" <<< "$ru_help"
+          ru_overlay_help="$("$manager" overlay --help)"
+          grep -F "Запустить оверлей" <<< "$ru_overlay_help"
+
+          # Simulate a running component so the formatted status path is tested
+          # in both languages without starting a GUI process in the headless CI.
+          python3 - "$XDG_RUNTIME_DIR/cppcrosshair/editor.sock" <<'PY' &
+          import os
+          import socket
+          import sys
+
+          path = sys.argv[1]
+          server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+          server.bind(path)
+          os.chmod(path, 0o600)
+          server.listen()
+          while True:
+              connection, _ = server.accept()
+              with connection:
+                  request = b""
+                  while not request.endswith(b"\n"):
+                      chunk = connection.recv(256)
+                      if not chunk:
+                          break
+                      request += chunk
+                  command = request.strip()
+                  if command == b"STATUS":
+                      response = b"OK running\n"
+                  elif command == b"RELOAD_LANGUAGE":
+                      response = b"OK language reloaded\n"
+                  else:
+                      response = b"ERR unknown command\n"
+                  connection.sendall(response)
+          PY
+          fake_status_pid=$!
+          for attempt in {1..50}; do
+            [[ -S "$XDG_RUNTIME_DIR/cppcrosshair/editor.sock" ]] && break
+            sleep 0.1
+          done
+          test -S "$XDG_RUNTIME_DIR/cppcrosshair/editor.sock"
+
+          ru_status="$("$manager" editor status 2>&1)"
+          grep -F "Редактор: запущен" <<< "$ru_status"
+          ! grep -F "cli." <<< "$ru_status"
+          ! grep -F "Translation catalogue has no working ID entries" <<< "$ru_status"
+          ! grep -F "QString::arg" <<< "$ru_status"
+
+          set +e
+          overlay_ru_error="$("$overlay" --backend invalid 2>&1)"
+          overlay_ru_status=$?
+          set -e
+          test "$overlay_ru_status" -eq 2
+          grep -F "Недопустимый бэкенд 'invalid'." <<< "$overlay_ru_error"
+
+          "$manager" language en
+          en_status="$("$manager" editor status 2>&1)"
+          grep -F "Editor: running" <<< "$en_status"
+          ! grep -F "cli." <<< "$en_status"
+          ! grep -F "Translation catalogue has no working ID entries" <<< "$en_status"
+          ! grep -F "QString::arg" <<< "$en_status"
+
+          set +e
+          overlay_en_error="$("$overlay" --backend invalid 2>&1)"
+          overlay_en_status=$?
+          set -e
+          test "$overlay_en_status" -eq 2
+          grep -F "Invalid backend 'invalid'." <<< "$overlay_en_error"
+          en_help="$("$manager" help)"
+          grep -F "Commands:" <<< "$en_help"
+          kill "$fake_status_pid"
+          wait "$fake_status_pid" 2>/dev/null || true
+          "$manager" language system
+          grep -F "language = system" "$XDG_CONFIG_HOME/cppcrosshair/config.ini"
+
+          root_help="$("$manager" help)"
+          grep -F "Compiled overlay backends:" <<< "$root_help"
+          grep -F "editor <command>" <<< "$root_help"
+          grep -F "overlay <command>" <<< "$root_help"
+
+          editor_help="$("$manager" editor --help)"
+          grep -F "Usage: cppcrosshair editor <command>" <<< "$editor_help"
+          grep -F "log -f" <<< "$editor_help"
+          grep -F "switch" <<< "$editor_help"
+          ! grep -F "Usage: cppcrosshair overlay" <<< "$editor_help"
+
+          overlay_help="$("$manager" help overlay)"
+          grep -F "Usage: cppcrosshair overlay <command>" <<< "$overlay_help"
+          grep -F -- "--backend auto|wayland|x11" <<< "$overlay_help"
+          grep -F "switch" <<< "$overlay_help"
+          ! grep -F "Usage: cppcrosshair editor" <<< "$overlay_help"
+
+          log_help="$("$manager" overlay log --help)"
+          grep -F "Usage: cppcrosshair overlay log [--follow|-f]" <<< "$log_help"
+
+          set +e
+          editor_error="$("$manager" editor strt 2>&1)"
+          editor_status=$?
+          overlay_error="$("$manager" overlay starrt 2>&1)"
+          overlay_status=$?
+          root_error="$("$manager" overaly 2>&1)"
+          root_status=$?
+          set -e
+
+          test "$editor_status" -eq 2
+          test "$overlay_status" -eq 2
+          test "$root_status" -eq 2
+          grep -F "Unknown editor command: 'strt'." <<< "$editor_error"
+          grep -F "cppcrosshair editor --help" <<< "$editor_error"
+          grep -F "Unknown overlay command: 'starrt'." <<< "$overlay_error"
+          grep -F "cppcrosshair overlay --help" <<< "$overlay_error"
+          grep -F "Unknown command: 'overaly'." <<< "$root_error"
+          grep -F "cppcrosshair --help" <<< "$root_error"
+          ! grep -F "Usage:" <<< "$editor_error"
+          ! grep -F "Usage:" <<< "$overlay_error"
+          ! grep -F "Usage:" <<< "$root_error"
+
+          set +e
+          editor_switch_arg_error="$("$manager" editor switch extra 2>&1)"
+          editor_switch_arg_status=$?
+          overlay_switch_arg_error="$("$manager" overlay switch --backend x11 2>&1)"
+          overlay_switch_arg_status=$?
+          set -e
+          test "$editor_switch_arg_status" -eq 2
+          test "$overlay_switch_arg_status" -eq 2
+          grep -F "Unexpected argument for 'editor switch'" <<< "$editor_switch_arg_error"
+          grep -F "Command 'overlay switch' does not accept options." <<< "$overlay_switch_arg_error"
+
+          export XDG_STATE_HOME="$RUNNER_TEMP/cppcrosshair-cli-state"
+          log_dir="$XDG_STATE_HOME/cppcrosshair"
+          mkdir -p "$log_dir"
+
+          set +e
+          missing_log="$("$manager" editor log 2>&1)"
+          missing_log_status=$?
+          set -e
+          test "$missing_log_status" -eq 1
+          grep -F "No editor log file exists" <<< "$missing_log"
+
+          printf 'editor-first-line\neditor-second-line\n' > "$log_dir/editor.log"
+          editor_log="$("$manager" editor log)"
+          grep -F "editor-first-line" <<< "$editor_log"
+          grep -F "editor-second-line" <<< "$editor_log"
+
+          printf 'overlay-existing-line\n' > "$log_dir/overlay.log"
+          follow_output="$RUNNER_TEMP/cppcrosshair-follow.log"
+          "$manager" overlay log --follow > "$follow_output" 2>&1 &
+          follow_pid=$!
+          sleep 0.2
+          printf 'overlay-live-line\n' >> "$log_dir/overlay.log"
+          sleep 0.2
+          kill "$follow_pid" 2>/dev/null || true
+          wait "$follow_pid" 2>/dev/null || true
+          grep -F "overlay-existing-line" "$follow_output"
+          grep -F "overlay-live-line" "$follow_output"
+
+          replace_output="$RUNNER_TEMP/cppcrosshair-follow-replace.log"
+          "$manager" editor log -f > "$replace_output" 2>&1 &
+          replace_pid=$!
+          sleep 0.2
+          rm "$log_dir/editor.log"
+          printf 'editor-new-process-line\n' > "$log_dir/editor.log"
+          sleep 0.2
+          kill "$replace_pid" 2>/dev/null || true
+          wait "$replace_pid" 2>/dev/null || true
+          grep -F "editor-new-process-line" "$replace_output"
+
+          if [[ "$MATRIX_X11" == "ON" ]]; then
+            grep -F "X11" <<< "$root_help"
+          else
+            ! grep -F "X11" <<< "$root_help"
+          fi
+
+          if [[ "$MATRIX_WAYLAND" == "ON" ]]; then
+            grep -F "Wayland" <<< "$root_help"
+          else
+            ! grep -F "Wayland" <<< "$root_help"
+          fi
+
+          set +e
+          "$manager" overlay start --backend invalid
+          invalid_status=$?
+          set -e
+          test "$invalid_status" -eq 2
+
+          if [[ "$MISSING_BACKEND" != "none" ]]; then
+            set +e
+            cli_output="$("$manager" overlay start --backend "$MISSING_BACKEND" 2>&1)"
+            cli_status=$?
+            overlay_output="$("$overlay" --backend "$MISSING_BACKEND" 2>&1)"
+            overlay_status=$?
+            set -e
+
+            test "$cli_status" -eq 1
+            test "$overlay_status" -eq 1
+            grep -F "The $MISSING_BACKEND backend was not built into this package." <<< "$cli_output"
+            grep -F "The $MISSING_BACKEND backend was not built into this package." <<< "$overlay_output"
+          fi
+
+  arch-current-qt:
+    name: Build (Arch Linux / current Qt)
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: pacman -Syu --noconfirm --needed base-devel cmake pkgconf qt6-base qt6-tools libx11 libxext libxpm libxrender wayland
+
+      - name: Build with current Arch Qt
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCPPCROSSHAIR_ENABLE_X11=ON \
+            -DCPPCROSSHAIR_ENABLE_WAYLAND=ON
+          cmake --build build --parallel 2
+
+      - name: Verify Russian and English ID lookups
+        run: |
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/cppcrosshair-arch-config"
+          manager="$PWD/build/cppcrosshair"
+          ru_set="$("$manager" language ru 2>&1)"
+          grep -F "Язык изменён: русский." <<< "$ru_set"
+          ! grep -F "Translation catalogue has no working ID entries" <<< "$ru_set"
+          ru_help="$("$manager" help 2>&1)"
+          grep -F "Использование: cppcrosshair" <<< "$ru_help"
+          ! grep -F "cli." <<< "$ru_help"
+
+          en_set="$("$manager" language en 2>&1)"
+          grep -F "Language set to English." <<< "$en_set"
+          ! grep -F "Translation catalogue has no working ID entries" <<< "$en_set"
+          en_help="$("$manager" help 2>&1)"
+          grep -F "Usage: cppcrosshair" <<< "$en_help"
+          ! grep -F "cli." <<< "$en_help"
+
+  release-packages:
+    name: Release package smoke test
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build DEB, RPM, Arch and AppImage in Debian 12 Docker
+        env:
+          CPPCROSSHAIR_SKIP_TAG_CHECK: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          CPPCROSSHAIR_PACKAGE_RELEASE: "1"
+        run: bash dev-tools/build-release.sh
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cppcrosshair-release-${{ github.ref_name }}
+          path: dist/release-v*/**
+          if-no-files-found: error
+          retention-days: 14

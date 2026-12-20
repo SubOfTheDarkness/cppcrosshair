@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Crosshair ToolKit
-Comment=Pixel crosshair editor and ultralight overlay
-Exec=cppcrosshair-editor
+Name=CppCrosshair
+Comment=Pixel-art crosshair editor
+Exec=cppcrosshair editor start
 Icon=cppcrosshair
 Terminal=false
 Categories=Game;Utility;

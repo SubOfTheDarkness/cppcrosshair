@@ -1,0 +1,185 @@
+.TH CPPCROSSHAIR 1 "December 2026" "CppCrosshair 2.0.0" "User Commands"
+.SH NAME
+cppcrosshair \- pixel-art crosshair editor and transparent overlay manager
+.SH SYNOPSIS
+.B cppcrosshair
+.RI [ command ]
+.RI [ arguments ]
+.br
+.B cppcrosshair
+.BR editor | overlay
+.I command
+.RI [ options ]
+.br
+.B cppcrosshair language
+.RI [ system | en | ru ]
+.SH DESCRIPTION
+.B cppcrosshair
+is a command-line manager for the CppCrosshair editor and on-screen overlay.
+The overlay displays a saved XPM crosshair in the center of the screen and is
+designed to let mouse input pass through it.
+.PP
+The manager starts the editor and overlay on demand. The editor is a graphical
+Qt application. The overlay selects a rendering backend automatically unless
+one is explicitly requested.
+.SH COMMANDS
+.TP
+.B status
+Show the status of the editor and overlay.
+.TP
+.B version
+Print the application version.
+.TP
+.B help
+Show general command help.
+.TP
+.B editor
+Manage the graphical editor. See
+.BR "cppcrosshair editor --help" .
+.TP
+.B overlay
+Manage the overlay. See
+.BR "cppcrosshair overlay --help" .
+.TP
+.B language
+Show or change the interface language. Supported values are
+.BR system ,
+.BR en
+and
+.BR ru .
+With
+.B system
+(the default), the application follows the system locale and uses Russian
+for Russian locales, English otherwise. A changed language is saved in the
+user configuration and is applied to running components when they receive
+the reload request.
+.SH EDITOR COMMANDS
+.TP
+.B start
+Start the editor, or raise its existing window.
+.TP
+.B stop
+Stop the editor.
+.TP
+.B restart
+Restart the editor.
+.TP
+.B status
+Show editor status.
+.TP
+.B switch
+Stop the editor if it is running; otherwise start it.
+.TP
+.B log
+Print the current editor log.
+.TP
+.B "log --follow"
+Print the last ten log lines and continue following new entries. Use
+.B Ctrl+C
+to stop.
+.SH OVERLAY COMMANDS
+.TP
+.B start
+Start the overlay.
+.TP
+.B stop
+Stop the overlay.
+.TP
+.B restart
+Restart the overlay.
+.TP
+.B status
+Show overlay status and the active backend.
+.TP
+.B show
+Show the overlay, starting it if necessary.
+.TP
+.B hide
+Hide the overlay without stopping its process.
+.TP
+.B toggle
+Toggle visibility. If the overlay is stopped, start it visibly.
+.TP
+.B switch
+Stop the overlay if it is running; otherwise start it.
+.TP
+.B log
+Print the current overlay log.
+.TP
+.B "log --follow"
+Print the last ten log lines and continue following new entries. Use
+.B Ctrl+C
+to stop.
+.SH OPTIONS
+.TP
+.B "--backend auto|wayland|x11"
+Choose the overlay rendering backend for
+.BR start ,
+.BR restart ,
+.BR show
+or
+.BR toggle .
+The default is
+.BR auto .
+.TP
+.BR -h ", " --help
+Show help for the selected command.
+.PP
+With
+.B auto
+the manager prefers native Wayland using the
+.B wlr-layer-shell
+protocol, then falls back to X11/XWayland if available. An explicitly
+selected backend does not silently fall back to another one.
+.SH EXAMPLES
+.nf
+cppcrosshair editor start
+cppcrosshair overlay start
+cppcrosshair overlay toggle
+cppcrosshair overlay restart --backend x11
+cppcrosshair language ru
+cppcrosshair editor log --follow
+.fi
+.SH FILES
+.TP
+.I ~/.config/cppcrosshair/config.ini
+User settings, including the selected language, crosshair image path and
+screen offsets. The location follows
+.BR XDG_CONFIG_HOME
+when it is set.
+.TP
+.I ~/.config/cppcrosshair/crosshair.xpm
+Default crosshair image.
+.TP
+.I ~/.local/state/cppcrosshair/editor.log
+Editor log.
+.TP
+.I ~/.local/state/cppcrosshair/overlay.log
+Overlay log.
+.PP
+The log directory follows
+.BR XDG_STATE_HOME
+when it is set. Each new component process starts with a fresh log file.
+.SH EXIT STATUS
+The command returns zero on success. A non-zero status indicates an invalid
+command or argument, a component startup or control failure, or another
+runtime error. The
+.B status
+command may return 3 when neither component is running.
+.SH SEE ALSO
+.BR X11 (7),
+.BR wayland (7)
+.PP
+Project documentation:
+.UR https://github.com/SubOfTheDarkness/cppcrosshair-qt
+.UE
+.SH AUTHORS
+CppCrosshair is developed by SubOfTheDarkness.
+
+.SH AI-ASSISTED DEVELOPMENT
+CppCrosshair is a human-directed, AI-assisted project.
+.PP
+The project concept, design goals, behavior specification, and architectural
+decisions were defined by the project author. The implementation, including
+the C++ application, build system, translations, and documentation, was
+developed primarily with the assistance of OpenAI ChatGPT.
