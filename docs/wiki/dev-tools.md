@@ -58,4 +58,4 @@ This changes package metadata without changing the application version in `VERSI
 
 ## Normal development builds
 
-For local development or testing, use CMake directly. For Arch Linux package installation from the repository, use the included `PKGBUILD`. The release script is intended for maintainers preparing distributable artifacts, not for routine user builds.
+For local development or testing, use CMake directly (or `PKGBUILD` for Arch-based distro). The release script is intended for maintainers preparing distributable artifacts, not for routine user builds.

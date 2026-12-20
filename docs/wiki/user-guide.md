@@ -51,15 +51,16 @@ cppcrosshair overlay toggle
 
 You can replace `toggle` with another overlay command. For example, `cppcrosshair overlay switch` starts the overlay when it is stopped and stops the running process when pressed again.
 
-### Hyprland (Lua configuration)
+If u dont have this thing (mb u have tiling compositor), use bind configuration in your config file respective.
 
-Modern Hyprland uses a Lua configuration file at `~/.config/hypr/hyprland.lua`. Add a binding such as this to the file:
+For example, Hyprland:
 
 ```lua
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("cppcrosshair overlay switch"))
 ```
 
-This example binds **Super + Shift + C** to the `switch` command. Change the key combination or replace `switch` with `toggle` to make the shortcut show and hide the overlay instead. Hyprland reloads its Lua configuration when the file is saved; you can also run `hyprctl reload`. See the [Hyprland bind documentation](https://wiki.hypr.land/configuring/core/binds/) for the full Lua binding syntax.
+Binds **Super + Shift + C** to the `switch` command.
+For other DE/WM, refer to the documentation for custom bindings appropriate for your case.
 
 ## Select the rendering backend
 

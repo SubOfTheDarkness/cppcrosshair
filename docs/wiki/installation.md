@@ -6,13 +6,13 @@ This guide takes you from installing the build dependencies to installing CppCro
 
 Choose the command for your distribution.
 
-### Arch Linux and Arch-based distributions
+### Arch-based distributions
 
 ```sh
 sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-tools libx11 libxext libxpm libxrender wayland
 ```
 
-### Debian and Debian-based distributions
+### Debian-based distributions
 
 ```sh
 sudo apt update
@@ -27,14 +27,14 @@ sudo dnf install gcc gcc-c++ cmake make pkgconf-pkg-config qt6-qtbase-devel qt6-
 
 These dependency sets include the compiler, CMake, Qt 6 Core/Gui/Widgets, Qt LinguistTools, X11 development libraries and the Wayland client library with `wayland-scanner`.
 
-CMake 3.18 or newer and a C++17 compiler are required. The Wayland protocol XML files are vendored in the repository, so you do not need to install `wayland-protocols`.
+CMake 3.18 or newer and a C++17 compiler are required.
 
 ## 2. Build
 
 Clone the repository and enter its directory if you have not already done so:
 
 ```sh
-git clone --branch develop https://github.com/SubOfTheDarkness/cppcrosshair-qt.git
+git clone https://github.com/SubOfTheDarkness/cppcrosshair-qt.git
 cd cppcrosshair-qt
 ```
 
@@ -73,7 +73,7 @@ After a successful build, install the application:
 sudo cmake --install build
 ```
 
-CMake installs to `/usr/local` by default. To use `/usr`, add `-DCMAKE_INSTALL_PREFIX=/usr` to the configure command in step 2 before building.
+CMake installs to `/usr/local` by default.
 
 The installed public command is `cppcrosshair`. The editor and overlay executables are installed as private components under `libexec/cppcrosshair`.
 

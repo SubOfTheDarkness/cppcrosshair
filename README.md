@@ -10,23 +10,20 @@ Create a crosshair in the graphical editor, save it as an XPM image, and display
 
 - 32×32 pixel-art crosshair editor.
 - Transparent overlay with mouse input pass-through.
-- Native Wayland (`wlr-layer-shell`) and X11/XWayland rendering backends.
+- Native Wayland and X11/XWayland rendering backends.
 - CLI controls for starting, stopping and showing the overlay.
 - Automatic backend selection, with an option to choose one explicitly.
-- English and Russian interface translations.
 
 ## Releases
 
 Published binary packages are available on the [GitHub Releases page](https://github.com/SubOfTheDarkness/cppcrosshair-qt/releases).
-
-The latest published release is `v1.0.0` (August 2026), published under the historical package name `cppcrosshair-toolkit`. It predates the current `2.0.0` source tree. Build the current version from source using the instructions below.
 
 ## Build and installation
 
 Clone the source repository and enter its directory before following the steps below:
 
 ```sh
-git clone --branch develop https://github.com/SubOfTheDarkness/cppcrosshair-qt.git
+git clone https://github.com/SubOfTheDarkness/cppcrosshair-qt.git
 cd cppcrosshair-qt
 ```
 
@@ -34,13 +31,13 @@ cd cppcrosshair-qt
 
 The commands below install the compiler, CMake, Qt 6 development tools and dependencies for **both** overlay backends.
 
-**Arch Linux and Arch-based distributions:**
+**Arch-based distributions:**
 
 ```sh
 sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-tools libx11 libxext libxpm libxrender wayland
 ```
 
-**Debian and Debian-based distributions:**
+**Debian-based distributions:**
 
 ```sh
 sudo apt update
@@ -53,7 +50,7 @@ sudo apt install build-essential cmake pkg-config qt6-base-dev qt6-tools-dev lib
 sudo dnf install gcc gcc-c++ cmake make pkgconf-pkg-config qt6-qtbase-devel qt6-qttools-devel qt6-linguist libX11-devel libXext-devel libXpm-devel libXrender-devel wayland-devel
 ```
 
-CMake 3.18 or newer and a C++17 compiler are required. The Wayland protocol XML files are included in the repository, so a separate `wayland-protocols` package is not needed.
+CMake 3.18 or newer and a C++17 compiler are required.
 
 ### 2. Build
 
@@ -73,8 +70,6 @@ Install the build system's staged files:
 ```sh
 sudo cmake --install build
 ```
-
-By default, CMake installs to `/usr/local`. To install to `/usr` instead, add `-DCMAKE_INSTALL_PREFIX=/usr` to the configure command in step 2, then build and install as usual.
 
 ### 4. Arch Linux: build and install with PKGBUILD
 
