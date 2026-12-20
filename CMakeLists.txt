@@ -15,19 +15,17 @@ if(NOT X11_Xpm_FOUND)
     message(FATAL_ERROR "libXpm development files are required for the X11 backend.")
 endif()
 
-set(CPP_CROSSHAIR_LIBEXECDIR_REL "\${CMAKE_INSTALL_LIBEXECDIR}/cppcrosshair")
+set(CPP_CROSSHAIR_LIBEXECDIR_REL "${CMAKE_INSTALL_LIBEXECDIR}/cppcrosshair")
 
 add_executable(cppcrosshair src/cli/main.cpp)
-target_include_directories(cppcrosshair PRIVATE "\${CMAKE_CURRENT_SOURCE_DIR}/src/common")
+target_include_directories(cppcrosshair PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/common")
 target_compile_definitions(cppcrosshair PRIVATE
-    CPP_CROSSHAIR_VERSION="\${PROJECT_VERSION}"
-    CPP_CROSSHAIR_LIBEXECDIR_REL="\${CPP_CROSSHAIR_LIBEXECDIR_REL}"
+    CPP_CROSSHAIR_VERSION="${PROJECT_VERSION}"
+    CPP_CROSSHAIR_LIBEXECDIR_REL="${CPP_CROSSHAIR_LIBEXECDIR_REL}"
 )
 
 add_executable(cppcrosshair-overlay src/overlay/overlay-main.cpp)
-target_include_directories(cppcrosshair-overlay PRIVATE
-    "\${CMAKE_CURRENT_SOURCE_DIR}/src/common"
-)
+target_include_directories(cppcrosshair-overlay PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/common")
 target_link_libraries(cppcrosshair-overlay PRIVATE X11::X11 X11::Xext X11::Xpm)
 target_compile_options(cppcrosshair-overlay PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -42,8 +40,8 @@ add_executable(cppcrosshair-editor
     terminal_about_dialog.h
 )
 target_include_directories(cppcrosshair-editor PRIVATE
-    "\${CMAKE_CURRENT_SOURCE_DIR}"
-    "\${CMAKE_CURRENT_SOURCE_DIR}/src/common"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
 )
 target_link_libraries(cppcrosshair-editor PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 target_compile_options(cppcrosshair-editor PRIVATE -Wall -Wextra -Wpedantic)
@@ -54,16 +52,16 @@ if(BUILD_PLASMA_WIDGET)
     add_subdirectory(plasma-widget)
 endif()
 
-install(TARGETS cppcrosshair RUNTIME DESTINATION "\${CMAKE_INSTALL_BINDIR}" COMPONENT app)
+install(TARGETS cppcrosshair RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT app)
 install(TARGETS cppcrosshair-overlay cppcrosshair-editor
-    RUNTIME DESTINATION "\${CPP_CROSSHAIR_LIBEXECDIR_REL}" COMPONENT app)
+    RUNTIME DESTINATION "${CPP_CROSSHAIR_LIBEXECDIR_REL}" COMPONENT app)
 install(FILES cppcrosshair.desktop
-    DESTINATION "\${CMAKE_INSTALL_DATADIR}/applications" COMPONENT app)
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/applications" COMPONENT app)
 install(FILES icon.png
-    DESTINATION "\${CMAKE_INSTALL_DATADIR}/pixmaps" RENAME cppcrosshair.png COMPONENT app)
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/pixmaps" RENAME cppcrosshair.png COMPONENT app)
 
 set(CPACK_PACKAGE_NAME "cppcrosshair")
-set(CPACK_PACKAGE_VERSION "\${PROJECT_VERSION}")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_RELEASE "1")
 set(CPACK_PACKAGE_CONTACT "SubOfTheDarkness <204970490+SubOfTheDarkness@users.noreply.github.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Pixel-art crosshair editor and overlay manager")
