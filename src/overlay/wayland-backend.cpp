@@ -273,6 +273,21 @@ int runWaylandOverlay() {
         return 1;
     }
 
+    // The first roundtrip discovers registry globals. wl_output objects are
+    // bound from inside registryGlobal(), so their initial mode/scale events
+    // are sent only after that roundtrip's sync request has completed.
+    // Wait for those events before reading OutputInfo dimensions below.
+    if (wl_display_roundtrip(display) < 0) {
+        std::cerr << "Cannot read Wayland output information.\\n";
+        for (auto& output : registry.outputs) wl_output_destroy(output->output);
+        zwlr_layer_shell_v1_destroy(registry.layerShell);
+        wl_shm_destroy(registry.shm);
+        wl_compositor_destroy(registry.compositor);
+        wl_registry_destroy(waylandRegistry);
+        wl_display_disconnect(display);
+        return 1;
+    }
+
     const cppcrosshair::Config config = cppcrosshair::loadConfig();
     const QImage image(QString::fromStdString(config.xpmPath));
     if (image.isNull()) {
