@@ -18,7 +18,7 @@ for artifact in "$DEB_FILE" "$RPM_FILE" "$ARCH_FILE" "$APPIMAGE_FILE"; do
     fi
 done
 
-echo "Checking DEB metadata..."
+echo "Checking DEB metadata and man pages..."
 test "$(dpkg-deb -f "$DEB_FILE" Package)" = "cppcrosshair"
 test "$(dpkg-deb -f "$DEB_FILE" Version)" = "$VERSION-$PACKAGE_RELEASE"
 test "$(dpkg-deb -f "$DEB_FILE" Architecture)" = "amd64"
@@ -30,7 +30,7 @@ DEB_CONTENTS="$(dpkg-deb -c "$DEB_FILE")"
 grep -Fq "usr/share/man/man1/cppcrosshair.1" <<< "$DEB_CONTENTS"
 grep -Fq "usr/share/man/ru/man1/cppcrosshair.1" <<< "$DEB_CONTENTS"
 
-echo "Checking RPM metadata..."
+echo "Checking RPM metadata and man pages..."
 rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "$RPM_FILE"
 test "$(rpm -qp --qf '%{NAME}' "$RPM_FILE")" = "cppcrosshair"
 test "$(rpm -qp --qf '%{VERSION}' "$RPM_FILE")" = "$VERSION"
@@ -44,7 +44,10 @@ grep -Fxq "/usr/share/man/ru/man1/cppcrosshair.1" <<< "$RPM_FILES"
 
 echo "Checking Arch package contents..."
 tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/bin/cppcrosshair$'
-tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/libexec/cppcrosshair/cppcrosshair-overlay | grep -q "pkgname = cppcrosshair"
+tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/libexec/cppcrosshair/cppcrosshair-overlay$'
+tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/share/man/man1/cppcrosshair.1$'
+tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/share/man/ru/man1/cppcrosshair.1$'
+tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgname = cppcrosshair"
 tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgver = $VERSION-$PACKAGE_RELEASE"
 ARCH_INFO="$(tar --zstd -xOf "$ARCH_FILE" .PKGINFO)"
 grep -Fq "conflict = cppcrosshair-toolkit" <<< "$ARCH_INFO"
@@ -63,72 +66,6 @@ test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
 test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
 test -f "$APPDIR/usr/share/man/man1/cppcrosshair.1"
 test -f "$APPDIR/usr/share/man/ru/man1/cppcrosshair.1"
-"$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
-"$APPDIR/usr/bin/cppcrosshair" help >/dev/null
-
-echo "All release artifacts passed metadata and startup checks."
-
-tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/share/man/man1/cppcrosshair.1 | grep -q "pkgname = cppcrosshair"
-tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgver = $VERSION-$PACKAGE_RELEASE"
-ARCH_INFO="$(tar --zstd -xOf "$ARCH_FILE" .PKGINFO)"
-grep -Fq "conflict = cppcrosshair-toolkit" <<< "$ARCH_INFO"
-grep -Fq "conflict = cppcrosshair-toolkit-git" <<< "$ARCH_INFO"
-
-echo "Checking AppImage contents and bundled CLI..."
-APPIMAGE_TMP="$(mktemp -d)"
-trap 'rm -rf "$APPIMAGE_TMP"' EXIT
-(
-    cd "$APPIMAGE_TMP"
-    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --appimage-extract >/dev/null
-)
-APPDIR="$APPIMAGE_TMP/squashfs-root"
-test -x "$APPDIR/usr/bin/cppcrosshair"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
-"$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
-"$APPDIR/usr/bin/cppcrosshair" help >/dev/null
-
-echo "All release artifacts passed metadata and startup checks."
-
-tar --zstd -tf "$ARCH_FILE" | grep -Eq '(^|/)usr/share/man/ru/man1/cppcrosshair.1 | grep -q "pkgname = cppcrosshair"
-tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgver = $VERSION-$PACKAGE_RELEASE"
-ARCH_INFO="$(tar --zstd -xOf "$ARCH_FILE" .PKGINFO)"
-grep -Fq "conflict = cppcrosshair-toolkit" <<< "$ARCH_INFO"
-grep -Fq "conflict = cppcrosshair-toolkit-git" <<< "$ARCH_INFO"
-
-echo "Checking AppImage contents and bundled CLI..."
-APPIMAGE_TMP="$(mktemp -d)"
-trap 'rm -rf "$APPIMAGE_TMP"' EXIT
-(
-    cd "$APPIMAGE_TMP"
-    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --appimage-extract >/dev/null
-)
-APPDIR="$APPIMAGE_TMP/squashfs-root"
-test -x "$APPDIR/usr/bin/cppcrosshair"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
-"$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
-"$APPDIR/usr/bin/cppcrosshair" help >/dev/null
-
-echo "All release artifacts passed metadata and startup checks."
-
-tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgname = cppcrosshair"
-tar --zstd -xOf "$ARCH_FILE" .PKGINFO | grep -q "pkgver = $VERSION-$PACKAGE_RELEASE"
-ARCH_INFO="$(tar --zstd -xOf "$ARCH_FILE" .PKGINFO)"
-grep -Fq "conflict = cppcrosshair-toolkit" <<< "$ARCH_INFO"
-grep -Fq "conflict = cppcrosshair-toolkit-git" <<< "$ARCH_INFO"
-
-echo "Checking AppImage contents and bundled CLI..."
-APPIMAGE_TMP="$(mktemp -d)"
-trap 'rm -rf "$APPIMAGE_TMP"' EXIT
-(
-    cd "$APPIMAGE_TMP"
-    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --appimage-extract >/dev/null
-)
-APPDIR="$APPIMAGE_TMP/squashfs-root"
-test -x "$APPDIR/usr/bin/cppcrosshair"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
 "$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
 "$APPDIR/usr/bin/cppcrosshair" help >/dev/null
 
