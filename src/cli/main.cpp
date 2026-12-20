@@ -90,6 +90,16 @@ void printLogHelp(Service service) {
         "cli.help.log", std::string(component)) << "\n";
 }
 
+void printOverlayVisibilityResponse(const std::string& response) {
+    if (response == "OK visible") {
+        std::cout << cppcrosshair::i18n::text("cli.overlay.visible") << "\n";
+    } else if (response == "OK hidden") {
+        std::cout << cppcrosshair::i18n::text("cli.overlay.hidden") << "\n";
+    } else {
+        std::cout << response << "\n";
+    }
+}
+
 std::filesystem::path currentExecutable() {
     char buffer[PATH_MAX] = {};
     const ssize_t length = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
@@ -173,8 +183,10 @@ pid_t spawnComponent(Service service, const std::string& backend = "auto") {
         const auto log = logFile(service);
         // Keep one log file per component: a new process starts with an empty file.
         if (unlink(log.c_str()) != 0 && errno != ENOENT) {
-            dprintf(STDERR_FILENO, "Cannot remove old log %s: %s\n",
-                    log.c_str(), std::strerror(errno));
+            const std::string message = cppcrosshair::i18n::format(
+                "cli.log.remove_failed", log.string(),
+                std::string(std::strerror(errno)));
+            dprintf(STDERR_FILENO, "%s\n", message.c_str());
         }
 
         const int logFd = open(
@@ -184,8 +196,10 @@ pid_t spawnComponent(Service service, const std::string& backend = "auto") {
             dup2(logFd, STDERR_FILENO);
             close(logFd);
         } else {
-            dprintf(STDERR_FILENO, "Cannot open log %s: %s\n",
-                    log.c_str(), std::strerror(errno));
+            const std::string message = cppcrosshair::i18n::format(
+                "cli.log.create_failed", log.string(),
+                std::string(std::strerror(errno)));
+            dprintf(STDERR_FILENO, "%s\n", message.c_str());
             const int outputFd = open("/dev/null", O_WRONLY);
             if (outputFd >= 0) {
                 dup2(outputFd, STDOUT_FILENO);
@@ -824,7 +838,7 @@ int handleOverlay(int argc, char* argv[]) {
             std::cerr << cppcrosshair::i18n::text("cli.error.cannot_contact_overlay") << "\n";
             return 1;
         }
-        std::cout << response << "\n";
+        printOverlayVisibilityResponse(response);
         return response.rfind("OK", 0) == 0 ? 0 : 1;
     }
 
@@ -834,7 +848,7 @@ int handleOverlay(int argc, char* argv[]) {
         }
         std::string response;
         if (!cppcrosshair::ipc::request(Service::Overlay, "SHOW", response)) {
-            std::cerr << "Cannot contact the overlay.\n";
+            std::cerr << cppcrosshair::i18n::text("cli.error.cannot_contact_overlay") << "\n";
             return 1;
         }
         std::cout << response << "\n";
