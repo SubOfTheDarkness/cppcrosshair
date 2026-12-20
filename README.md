@@ -10,7 +10,7 @@ Create or import a crosshair in the graphical editor, save it as an XPM image, a
 
 - Pixel-art crosshair editor with XPM import and export.
 - Transparent overlay with mouse input pass-through.
-- Native Wayland ({tick}wlr-layer-shell{tick}) and X11/XWayland rendering backends.
+- Native Wayland (`wlr-layer-shell`) and X11/XWayland rendering backends.
 - CLI controls for the editor and overlay.
 - Automatic backend selection, with an option to choose one explicitly.
 - English and Russian interface translations.
@@ -19,7 +19,7 @@ Create or import a crosshair in the graphical editor, save it as an XPM image, a
 
 Published binary packages are available on the [GitHub Releases page](https://github.com/SubOfTheDarkness/cppcrosshair-qt/releases).
 
-The latest published release is {tick}v1.0.0{tick} (August 2026), published under the historical package name {tick}cppcrosshair-toolkit{tick}. It predates the current {tick}2.0.0{tick} source tree. For the current code, build from source using the instructions below.
+The latest published release is `v1.0.0` (August 2026), published under the historical package name `cppcrosshair-toolkit`. It predates the current `2.0.0` source tree. For the current code, build from source using the instructions below.
 
 ## Build and installation
 
@@ -27,12 +27,12 @@ The latest published release is {tick}v1.0.0{tick} (August 2026), published unde
 
 A build with both overlay backends enabled requires:
 
-- CMake 3.18 or newer and a C++17 compiler.
+- CMake 3.18 or newer, a C compiler and a C++17 compiler.
 - Qt 6 Core, Gui, Widgets and LinguistTools.
 - X11 development libraries: X11, Xext, Xpm and Xrender.
-- Wayland client library and {tick}wayland-scanner{tick}.
+- Wayland client library and `wayland-scanner`.
 
-At least one overlay backend must be enabled. The Wayland protocol XML files are included in the repository, so {tick}wayland-protocols{tick} is not required.
+At least one overlay backend must be enabled. The Wayland protocol XML files are included in the repository, so `wayland-protocols` is not required.
 
 ### Arch Linux
 
@@ -43,7 +43,7 @@ sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-tools \
   libx11 libxext libxpm libxrender wayland
 ```
 
-Build and install the package using the included {tick}PKGBUILD{tick}:
+Build and install the package using the included `PKGBUILD`:
 
 ```sh
 git clone --branch develop https://github.com/SubOfTheDarkness/cppcrosshair-qt.git
@@ -85,7 +85,7 @@ cppcrosshair overlay status
 cppcrosshair overlay restart
 ```
 
-Use {tick}cppcrosshair --help{tick}, {tick}cppcrosshair editor --help{tick} and {tick}cppcrosshair overlay --help{tick} for command reference.
+Use `cppcrosshair --help`, `cppcrosshair editor --help` and `cppcrosshair overlay --help` for command reference.
 
 The [full user guide](docs/wiki/user-guide.md) covers the editor, overlay controls and everyday workflows. Browse the [project wiki](docs/wiki/index.md) for configuration, compositor integration, troubleshooting and technical documentation.
 
