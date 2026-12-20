@@ -1,8 +1,8 @@
 #include "editor-window.h"
 #include "ui_overlay_editor_window.h"
 #include "config.hpp"
-#include "terminal_about_dialog.h"
-#include "pixel_canvas.h"
+#include "terminal-about-dialog.h"
+#include "pixel-canvas.h"
 #include "icon.xpm"
 
 #include <QFile>
