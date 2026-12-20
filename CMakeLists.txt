@@ -174,6 +174,10 @@ qt_add_translations(cppcrosshair
     QM_FILES_OUTPUT_VARIABLE CPPCROSSHAIR_QM_FILES
     LRELEASE_OPTIONS "-idbased"
 )
+qt_add_resources(cppcrosshair "cli_translations"
+    PREFIX "/cppcrosshair/i18n"
+    FILES ${CPPCROSSHAIR_QM_FILES}
+)
 qt_add_resources(cppcrosshair-overlay "overlay_translations"
     PREFIX "/cppcrosshair/i18n"
     FILES ${CPPCROSSHAIR_QM_FILES}
@@ -182,6 +186,7 @@ qt_add_resources(cppcrosshair-editor "editor_translations"
     PREFIX "/cppcrosshair/i18n"
     FILES ${CPPCROSSHAIR_QM_FILES}
 )
+add_dependencies(cppcrosshair release_translations)
 add_dependencies(cppcrosshair-overlay release_translations)
 add_dependencies(cppcrosshair-editor release_translations)
 
