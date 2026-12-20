@@ -35,8 +35,8 @@ void printHelp() {
         << "  cppcrosshair version\n"
         << "  cppcrosshair help\n\n"
         << "  cppcrosshair editor start|stop|restart|status\n"
-        << "  cppcrosshair overlay start|stop|restart [--backend auto|wayland|x11]\n"
-        << "  cppcrosshair overlay show|hide|toggle|status\n";
+        << "  cppcrosshair overlay start|restart|show|toggle [--backend auto|wayland|x11]\n"
+        << "  cppcrosshair overlay stop|hide|status\n";
 }
 
 std::filesystem::path currentExecutable() {
