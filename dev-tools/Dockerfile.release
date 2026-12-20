@@ -22,15 +22,16 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
 RUN set -eux; \
     mkdir -p /opt/release-tools; \
     cd /opt/release-tools; \
-    curl -fsSLo nfpm.tar.gz \
-      "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"; \
+    NFPM_ARCHIVE="nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"; \
+    curl -fsSLo "$NFPM_ARCHIVE" \
+      "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/$NFPM_ARCHIVE"; \
     curl -fsSLo nfpm-checksums.txt \
       "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/checksums.txt"; \
     echo "d78f05f5a94dc4231629bc5731baae2ab8062c89b70e70498d95b106f046fd7b  nfpm-checksums.txt" | sha256sum -c -; \
-    grep -E "  nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz$" nfpm-checksums.txt | sha256sum -c -; \
-    tar -xzf nfpm.tar.gz nfpm; \
+    grep -F "  $NFPM_ARCHIVE" nfpm-checksums.txt | sha256sum -c -; \
+    tar -xzf "$NFPM_ARCHIVE" nfpm; \
     install -m 0755 nfpm /usr/local/bin/nfpm; \
-    rm nfpm.tar.gz nfpm-checksums.txt nfpm; \
+    rm "$NFPM_ARCHIVE" nfpm-checksums.txt nfpm; \
     curl -fsSLo linuxdeploy-x86_64.AppImage \
       "https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_VERSION}/linuxdeploy-x86_64.AppImage"; \
     echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage" | sha256sum -c -; \
