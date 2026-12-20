@@ -30,6 +30,13 @@ jobs:
       - name: Build all components
         run: cmake --build build --parallel 2
 
+      - name: Build Debian package
+        run: |
+          cmake --build build --target package
+          deb="$(find build -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$deb"
+          dpkg-deb -f "$deb" Package Version Architecture Depends
+
       - name: Stage installation
         run: |
           stage="$RUNNER_TEMP/cppcrosshair-stage"
@@ -37,9 +44,15 @@ jobs:
           test -x "$stage/usr/bin/cppcrosshair"
           test -x "$(find "$stage/usr" -type f -name cppcrosshair-overlay -print -quit)"
           test -x "$(find "$stage/usr" -type f -name cppcrosshair-editor -print -quit)"
+          test -f "$stage/usr/share/licenses/cppcrosshair/LICENSE"
 
       - name: CLI smoke test
         run: |
           stage="$RUNNER_TEMP/cppcrosshair-stage"
           "$stage/usr/bin/cppcrosshair" --version
           "$stage/usr/bin/cppcrosshair" help
+          set +e
+          "$stage/usr/bin/cppcrosshair" overlay start --backend invalid
+          result=$?
+          set -e
+          test "$result" -eq 2
