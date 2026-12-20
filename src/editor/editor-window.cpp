@@ -94,6 +94,15 @@ EditorWindow::~EditorWindow() {
 void EditorWindow::changeEvent(QEvent* event) {
     if (event->type() == QEvent::LanguageChange) {
         ui->retranslateUi(this);
+        const QList<QPushButton*> paletteButtons = {
+            ui->palette_red_btn, ui->palette_blue_btn, ui->palette_green_btn,
+            ui->palette_lblue_btn, ui->palette_dgreen_btn, ui->palette_yellow_btn,
+            ui->palette_white_btn, ui->palette_magenta_btn, ui->palette_black_btn,
+            ui->palette_orange_btn
+        };
+        for (QPushButton* button : paletteButtons) {
+            button->setText(QString());
+        }
         const auto config = cppcrosshair::loadConfig();
         const QSignalBlocker blocker(ui->sett_language_combo);
         const int languageIndex =
