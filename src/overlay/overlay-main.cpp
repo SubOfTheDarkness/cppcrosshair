@@ -1,5 +1,9 @@
 #include "overlay-backend.hpp"
 #include "ipc.hpp"
+#include "config.hpp"
+#include "i18n.hpp"
+
+#include <QCoreApplication>
 
 #include <cstdlib>
 #include <iostream>
@@ -27,15 +31,15 @@ bool validBackend(const std::string& backend) {
 }
 
 void printUsage() {
-    std::cerr << "Usage: cppcrosshair-overlay [--backend auto|wayland|x11]\n";
+    std::cerr << cppcrosshair::i18n::text("overlay.usage") << "\n";
 }
 
 #if !CPP_CROSSHAIR_HAS_X11 || !CPP_CROSSHAIR_HAS_WAYLAND
 int backendNotBuilt(const char* backend) {
-    std::cerr << "The " << backend << " backend was not built into this package.\n"
-              << "Rebuild with -DCPPCROSSHAIR_ENABLE_"
-              << (std::string(backend) == "wayland" ? "WAYLAND" : "X11")
-              << "=ON.\n";
+    std::cerr << cppcrosshair::i18n::format(
+        "overlay.backend_not_built", std::string(backend),
+        std::string(backend) == "wayland" ? std::string("WAYLAND") : std::string("X11"))
+        << "\n";
     return 1;
 }
 #endif
@@ -43,6 +47,10 @@ int backendNotBuilt(const char* backend) {
 
 int main(int argc, char* argv[]) {
     using cppcrosshair::ipc::Service;
+
+    QCoreApplication application(argc, argv);
+    cppcrosshair::i18n::installTranslations(
+        application, cppcrosshair::loadConfig().language);
 
     // Logs are redirected to a file by the manager; flush each message promptly.
     std::cout.setf(std::ios::unitbuf);
@@ -59,8 +67,8 @@ int main(int argc, char* argv[]) {
     }
 
     if (!validBackend(backend)) {
-        std::cerr << "Invalid backend '" << backend
-                  << "'. Choose auto, wayland or x11.\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "overlay.backend.invalid", backend) << "\n";
         printUsage();
         return 2;
     }
@@ -95,14 +103,14 @@ int main(int argc, char* argv[]) {
     if (backend == "wayland") {
 #if CPP_CROSSHAIR_HAS_WAYLAND
         if (!hasWayland) {
-            std::cerr << "Wayland backend was requested, but WAYLAND_DISPLAY is not set.\n";
+            std::cerr << cppcrosshair::i18n::text("overlay.wayland_display_unset") << "\n";
             return 1;
         }
 
         const int result = runWaylandOverlay();
         if (result == 2) {
-            std::cerr << "Wayland backend was requested, but the compositor does not "
-                         "provide a usable wlr-layer-shell connection.\n";
+            std::cerr << cppcrosshair::i18n::text(
+                "overlay.wayland_layer_shell_unavailable") << "\n";
             return 1;
         }
         return result;
@@ -114,7 +122,7 @@ int main(int argc, char* argv[]) {
     if (backend == "x11") {
 #if CPP_CROSSHAIR_HAS_X11
         if (!hasX11) {
-            std::cerr << "X11 backend was requested, but DISPLAY is not set.\n";
+            std::cerr << cppcrosshair::i18n::text("overlay.x11_display_unset") << "\n";
             return 1;
         }
         return runX11Overlay();
@@ -132,13 +140,12 @@ int main(int argc, char* argv[]) {
 
 #if CPP_CROSSHAIR_HAS_X11
         if (hasX11) {
-            std::cerr << "Native Wayland layer-shell is unavailable; "
-                         "falling back to X11/XWayland.\n";
+            std::cerr << cppcrosshair::i18n::text("overlay.fallback_x11") << "\n";
             return runX11Overlay();
         }
 #endif
 
-        std::cerr << "No usable Wayland layer-shell backend is available.\n";
+        std::cerr << cppcrosshair::i18n::text("overlay.no_layer_shell") << "\n";
         return 1;
     }
 #endif
@@ -150,9 +157,9 @@ int main(int argc, char* argv[]) {
 #endif
 
     if (hasWayland || hasX11) {
-        std::cerr << "The available display connection has no matching compiled overlay backend.\n";
+        std::cerr << cppcrosshair::i18n::text("overlay.no_matching_display") << "\n";
     } else {
-        std::cerr << "No Wayland or X11 display is available.\n";
+        std::cerr << cppcrosshair::i18n::text("overlay.no_display") << "\n";
     }
     return 1;
 }
