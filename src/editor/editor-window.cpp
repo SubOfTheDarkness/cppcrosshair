@@ -27,6 +27,7 @@ EditorWindow::EditorWindow(QWidget* parent)
     ui->sett_language_combo->setItemData(0, QStringLiteral("system"));
     ui->sett_language_combo->setItemData(1, QStringLiteral("en"));
     ui->sett_language_combo->setItemData(2, QStringLiteral("ru"));
+    retranslateUi();
     setWindowIcon(QIcon(QPixmap(app_icon_xpm)));
     ui->verticalLayout_2->setAlignment(ui->pixel_canvas, Qt::AlignCenter);
     ui->xoffset_spin->setRange(-2048, 2048);
@@ -94,26 +95,56 @@ EditorWindow::~EditorWindow() {
 
 void EditorWindow::changeEvent(QEvent* event) {
     if (event->type() == QEvent::LanguageChange) {
-        ui->retranslateUi(this);
-        const QList<QPushButton*> paletteButtons = {
-            ui->palette_red_btn, ui->palette_blue_btn, ui->palette_green_btn,
-            ui->palette_lblue_btn, ui->palette_dgreen_btn, ui->palette_yellow_btn,
-            ui->palette_white_btn, ui->palette_magenta_btn, ui->palette_black_btn,
-            ui->palette_orange_btn
-        };
-        for (QPushButton* button : paletteButtons) {
-            button->setText(QString());
-        }
-        const auto config = cppcrosshair::loadConfig();
-        const QSignalBlocker blocker(ui->sett_language_combo);
-        const int languageIndex =
-            ui->sett_language_combo->findData(QString::fromStdString(config.language));
-        if (languageIndex >= 0) {
-            ui->sett_language_combo->setCurrentIndex(languageIndex);
-        }
+        retranslateUi();
         updateWindowTitle();
     }
     QWidget::changeEvent(event);
+}
+
+void EditorWindow::retranslateUi() {
+    ui->main_tabs->setTabText(
+        ui->main_tabs->indexOf(ui->tab_editor),
+        cppcrosshair::i18n::qt("editor.tab.editor"));
+    ui->palette_eraser_btn->setText(
+        cppcrosshair::i18n::qt("editor.palette.eraser"));
+    ui->info_xoffset_lbl_2->setText(
+        cppcrosshair::i18n::qt("editor.offset.x"));
+    ui->info_yoffset_lbl->setText(
+        cppcrosshair::i18n::qt("editor.offset.y"));
+    ui->info_hotkey_lbl->setText(
+        cppcrosshair::i18n::qt("editor.hotkey.toggle"));
+    ui->editor_cancel_btn->setText(
+        cppcrosshair::i18n::qt("editor.button.cancel"));
+    ui->editor_clear_btn->setText(
+        cppcrosshair::i18n::qt("editor.button.clear"));
+    ui->editor_save_btn->setText(
+        cppcrosshair::i18n::qt("editor.button.save"));
+    ui->ctrl_toggle_btn->setText(
+        cppcrosshair::i18n::qt("editor.button.start"));
+    ui->main_tabs->setTabText(
+        ui->main_tabs->indexOf(ui->tab_controller),
+        cppcrosshair::i18n::qt("editor.tab.controller"));
+    ui->sett_language_lbl->setText(
+        cppcrosshair::i18n::qt("editor.language.label"));
+    ui->sett_language_combo->setItemText(
+        0, cppcrosshair::i18n::qt("editor.language.system"));
+    ui->sett_language_combo->setItemText(
+        1, cppcrosshair::i18n::qt("editor.language.en"));
+    ui->sett_language_combo->setItemText(
+        2, cppcrosshair::i18n::qt("editor.language.ru"));
+    ui->sett_about_btn->setText(
+        cppcrosshair::i18n::qt("editor.button.about"));
+    ui->main_tabs->setTabText(
+        ui->main_tabs->indexOf(ui->tab_settings),
+        cppcrosshair::i18n::qt("editor.tab.settings"));
+
+    const auto config = cppcrosshair::loadConfig();
+    const QSignalBlocker blocker(ui->sett_language_combo);
+    const int languageIndex =
+        ui->sett_language_combo->findData(QString::fromStdString(config.language));
+    if (languageIndex >= 0) {
+        ui->sett_language_combo->setCurrentIndex(languageIndex);
+    }
 }
 
 void EditorWindow::updateWindowTitle() {
