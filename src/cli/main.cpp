@@ -1,4 +1,9 @@
 #include "ipc.hpp"
+#include "config.hpp"
+#include "i18n.hpp"
+
+#include <QCoreApplication>
+#include <QString>
 
 #include <algorithm>
 #include <cerrno>
@@ -55,7 +60,7 @@ bool backendBuilt(const std::string& backend) {
 }
 
 void printCompiledBackends(std::ostream& output) {
-    output << "Compiled overlay backends:";
+    output << cppcrosshair::i18n::text("cli.help.compiled_backends");
 #if CPP_CROSSHAIR_HAS_X11
     output << " X11";
 #endif
@@ -66,65 +71,23 @@ void printCompiledBackends(std::ostream& output) {
 }
 
 void printRootHelp() {
-    std::cout
-        << "CppCrosshair " << CPP_CROSSHAIR_VERSION << "\n\n"
-        << "Usage: cppcrosshair <command> [arguments]\n\n"
-        << "Commands:\n"
-        << "  status                 Show editor and overlay status\n"
-        << "  version                Show application version\n"
-        << "  editor <command>       Manage the editor\n"
-        << "  overlay <command>      Manage the overlay\n"
-        << "  help [editor|overlay]  Show command help\n\n"
-        << "Run 'cppcrosshair editor --help' or "
-           "'cppcrosshair overlay --help' for component commands.\n";
+    std::cout << cppcrosshair::i18n::format(
+        "cli.help.root", std::string(CPP_CROSSHAIR_VERSION)) << "\n";
     printCompiledBackends(std::cout);
 }
 
 void printEditorHelp() {
-    std::cout
-        << "Usage: cppcrosshair editor <command>\n\n"
-        << "Commands:\n"
-        << "  start       Start the editor or raise its existing window\n"
-        << "  stop        Stop the editor\n"
-        << "  restart     Restart the editor\n"
-        << "  status      Show editor status\n"
-        << "  switch      Toggle editor start/stop\n"
-        << "  log         Print the editor log\n"
-        << "  log -f      Follow new log entries\n\n"
-        << "Options:\n"
-        << "  -h, --help  Show this help\n\n"
-        << "Log help: 'cppcrosshair editor log --help'.\n";
+    std::cout << cppcrosshair::i18n::text("cli.help.editor") << "\n";
 }
 
 void printOverlayHelp() {
-    std::cout
-        << "Usage: cppcrosshair overlay <command> [options]\n\n"
-        << "Commands:\n"
-        << "  start       Start the overlay\n"
-        << "  stop        Stop the overlay\n"
-        << "  restart     Restart the overlay\n"
-        << "  status      Show overlay status and active backend\n"
-        << "  show        Show the overlay, starting it if needed\n"
-        << "  hide        Hide the overlay\n"
-        << "  toggle      Toggle overlay visibility\n"
-        << "  switch      Toggle overlay start/stop\n"
-        << "  log         Print the overlay log\n"
-        << "  log -f      Follow new log entries\n\n"
-        << "Options for start, restart, show and toggle:\n"
-        << "  --backend auto|wayland|x11  Select rendering backend\n"
-        << "  -h, --help                  Show this help\n\n"
-        << "The default backend is auto: native Wayland first, then X11/XWayland.\n"
-        << "An explicitly selected backend does not silently fall back.\n"
-        << "Log help: 'cppcrosshair overlay log --help'.\n";
+    std::cout << cppcrosshair::i18n::text("cli.help.overlay") << "\n";
 }
 
 void printLogHelp(Service service) {
     const char* component = cppcrosshair::ipc::serviceName(service);
-    std::cout
-        << "Usage: cppcrosshair " << component << " log [--follow|-f]\n\n"
-        << "Without options, print the complete current log.\n"
-        << "With --follow or -f, print the last 10 lines and wait for new entries.\n"
-        << "Stop following with Ctrl+C.\n";
+    std::cout << cppcrosshair::i18n::format(
+        "cli.help.log", std::string(component)) << "\n";
 }
 
 std::filesystem::path currentExecutable() {
@@ -185,15 +148,16 @@ std::filesystem::path logFile(Service service) {
 pid_t spawnComponent(Service service, const std::string& backend = "auto") {
     const auto executable = componentExecutable(service);
     if (executable.empty()) {
-        std::cerr << "Cannot locate the internal "
-                  << cppcrosshair::ipc::serviceName(service)
-                  << " executable.\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.cannot_locate_component",
+            std::string(cppcrosshair::ipc::serviceName(service))) << "\n";
         return -1;
     }
 
     const pid_t child = fork();
     if (child < 0) {
-        std::cerr << "Cannot start component: " << std::strerror(errno) << "\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.cannot_start_component", std::string(std::strerror(errno))) << "\n";
         return -1;
     }
 
@@ -273,9 +237,8 @@ bool ensureRunning(Service service, bool activateEditor = false,
     if (queryStatus(service, response)) {
         if (service == Service::Overlay && overlayBackend != "auto" &&
             response.find("backend=" + overlayBackend) == std::string::npos) {
-            std::cerr << "Overlay is already running with a different backend. "
-                         "Use 'cppcrosshair overlay restart --backend "
-                      << overlayBackend << "' to switch it.\n";
+            std::cerr << cppcrosshair::i18n::format(
+                "cli.error.overlay_backend_mismatch", overlayBackend) << "\n";
             return false;
         }
         if (activateEditor) {
@@ -290,9 +253,10 @@ bool ensureRunning(Service service, bool activateEditor = false,
     }
 
     if (!waitForService(service, child, response)) {
-        std::cerr << "The " << cppcrosshair::ipc::serviceName(service)
-                  << " did not become ready. See "
-                  << logFile(service) << " for details.\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.component_not_ready",
+            std::string(cppcrosshair::ipc::serviceName(service)),
+            logFile(service).string()) << "\n";
         return false;
     }
 
@@ -311,8 +275,9 @@ bool stopService(Service service) {
     }
 
     if (response.rfind("OK", 0) != 0) {
-        std::cerr << "The " << cppcrosshair::ipc::serviceName(service)
-                  << " rejected the stop request: " << response << "\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.stop_rejected",
+            std::string(cppcrosshair::ipc::serviceName(service)), response) << "\n";
         return false;
     }
 
@@ -323,19 +288,26 @@ bool stopService(Service service) {
         usleep(25000);
     }
 
-    std::cerr << "The " << cppcrosshair::ipc::serviceName(service)
-              << " did not stop within the timeout.\n";
+    std::cerr << cppcrosshair::i18n::format(
+        "cli.error.did_not_stop",
+        std::string(cppcrosshair::ipc::serviceName(service))) << "\n";
     return false;
 }
 
-int showStatus(Service service, const char* label) {
+int showStatus(Service service, const std::string& label) {
     std::string response;
     if (queryStatus(service, response)) {
-        std::cout << label << ": " << response.substr(3) << "\n";
+        const std::string active = cppcrosshair::i18n::text("cli.status.active");
+        std::string suffix;
+        if (response.rfind("OK running", 0) == 0) {
+            suffix = response.substr(10);
+        }
+        std::cout << cppcrosshair::i18n::format(
+            "cli.status.running", label, active) << suffix << "\n";
         return 0;
     }
 
-    std::cout << label << ": stopped\n";
+    std::cout << cppcrosshair::i18n::format("cli.status.stopped", label) << "\n";
     return 3;
 }
 
@@ -343,14 +315,16 @@ int printLog(Service service) {
     const auto path = logFile(service);
     std::ifstream input(path, std::ios::binary);
     if (!input) {
-        std::cerr << "No " << cppcrosshair::ipc::serviceName(service)
-                  << " log file exists at " << path << ".\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.log.missing",
+            std::string(cppcrosshair::ipc::serviceName(service)), path.string()) << "\n";
         return 1;
     }
 
     std::cout << input.rdbuf();
     if (input.bad()) {
-        std::cerr << "Failed while reading log file: " << path << "\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.log.read_failed", path.string()) << "\n";
         return 1;
     }
     return 0;
@@ -448,16 +422,17 @@ int followLog(Service service) {
 
     const int notifyFd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
     if (notifyFd < 0) {
-        std::cerr << "Cannot follow log: inotify_init1 failed: "
-                  << std::strerror(errno) << "\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.log.follow_init_failed", std::string(std::strerror(errno))) << "\n";
         return 1;
     }
 
     const int directoryWatch = inotify_add_watch(
         notifyFd, directory.c_str(), IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO);
     if (directoryWatch < 0) {
-        std::cerr << "Cannot watch log directory " << directory << ": "
-                  << std::strerror(errno) << "\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.log.watch_directory_failed",
+            directory.string(), std::string(std::strerror(errno))) << "\n";
         close(notifyFd);
         return 1;
     }
@@ -483,8 +458,9 @@ int followLog(Service service) {
         struct stat pathInfo {};
         if (stat(path.c_str(), &pathInfo) != 0) {
             if (errno != ENOENT) {
-                std::cerr << "Cannot inspect log file " << path << ": "
-                          << std::strerror(errno) << "\n";
+                std::cerr << cppcrosshair::i18n::format(
+                    "cli.log.inspect_failed",
+                    path.string(), std::string(std::strerror(errno))) << "\n";
             }
             detachLog();
             return;
@@ -503,8 +479,9 @@ int followLog(Service service) {
         logFd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
         if (logFd < 0) {
             if (errno != ENOENT) {
-                std::cerr << "Cannot open log file " << path << ": "
-                          << std::strerror(errno) << "\n";
+                std::cerr << cppcrosshair::i18n::format(
+                    "cli.log.open_failed",
+                    path.string(), std::string(std::strerror(errno))) << "\n";
             }
             return;
         }
@@ -519,14 +496,16 @@ int followLog(Service service) {
         } else {
             offset = 0;
             if (!printAppendedLogData(logFd, offset)) {
-                std::cerr << "Failed while reading log file " << path << ".\n";
+                std::cerr << cppcrosshair::i18n::format(
+                    "cli.log.read_failed", path.string()) << "\n";
             }
         }
     };
 
     attachCurrentLog();
     if (logFd < 0) {
-        std::cout << "Waiting for log file " << path << " (Ctrl+C to stop).\n";
+        std::cout << cppcrosshair::i18n::format(
+            "cli.log.waiting", path.string()) << "\n";
         std::cout.flush();
     }
 
@@ -541,8 +520,8 @@ int followLog(Service service) {
             if (errno == EINTR) {
                 continue;
             }
-            std::cerr << "Error while waiting for log updates: "
-                      << std::strerror(errno) << "\n";
+            std::cerr << cppcrosshair::i18n::format(
+                "cli.log.wait_error", std::string(std::strerror(errno))) << "\n";
             detachLog();
             close(notifyFd);
             return 1;
@@ -558,8 +537,9 @@ int followLog(Service service) {
                     if (errno == EAGAIN) {
                         break;
                     }
-                    std::cerr << "Error while reading log notifications: "
-                              << std::strerror(errno) << "\n";
+                    std::cerr << cppcrosshair::i18n::format(
+                        "cli.log.notification_error",
+                        std::string(std::strerror(errno))) << "\n";
                     detachLog();
                     close(notifyFd);
                     return 1;
@@ -572,7 +552,8 @@ int followLog(Service service) {
 
         attachCurrentLog();
         if (logFd >= 0 && !printAppendedLogData(logFd, offset)) {
-            std::cerr << "Failed while reading log file " << path << ".\n";
+            std::cerr << cppcrosshair::i18n::format(
+                "cli.log.read_failed", path.string()) << "\n";
             detachLog();
         }
     }
@@ -584,7 +565,7 @@ int handleLog(Service service, int argc, char* argv[], int firstArgument) {
         const std::string argument = argv[index];
         if (isHelpToken(argument)) {
             if (argc != firstArgument + 1) {
-                std::cerr << "Unexpected argument next to log help.\n"
+                std::cerr << cppcrosshair::i18n::text("cli.log.help_unexpected") << "\n"
                           << "Run 'cppcrosshair "
                           << cppcrosshair::ipc::serviceName(service)
                           << " log --help' for log usage.\n";
@@ -596,7 +577,7 @@ int handleLog(Service service, int argc, char* argv[], int firstArgument) {
 
         if (argument == "--follow" || argument == "-f") {
             if (follow) {
-                std::cerr << "Log follow mode was specified more than once.\n"
+                std::cerr << cppcrosshair::i18n::text("cli.log.follow_duplicate") << "\n"
                           << "Run 'cppcrosshair "
                           << cppcrosshair::ipc::serviceName(service)
                           << " log --help' for log usage.\n";
@@ -606,7 +587,8 @@ int handleLog(Service service, int argc, char* argv[], int firstArgument) {
             continue;
         }
 
-        std::cerr << "Unknown log option: '" << argument << "'.\n"
+        std::cerr << cppcrosshair::i18n::format(
+                      "cli.log.unknown_option", argument) << "\n"
                   << "Run 'cppcrosshair "
                   << cppcrosshair::ipc::serviceName(service)
                   << " log --help' for log usage.\n";
@@ -624,7 +606,10 @@ int switchService(Service service) {
         if (!stopService(service)) {
             return 1;
         }
-        std::cout << component << " stopped.\n";
+        std::cout << cppcrosshair::i18n::format(
+            "cli.switch.stopped",
+            service == Service::Overlay ? cppcrosshair::i18n::text("cli.component.overlay")
+                                        : cppcrosshair::i18n::text("cli.component.editor")) << "\n";
         return 0;
     }
 
@@ -633,13 +618,16 @@ int switchService(Service service) {
         return 1;
     }
 
-    std::cout << component << " started.\n";
+    std::cout << cppcrosshair::i18n::format(
+        "cli.switch.started",
+        service == Service::Overlay ? cppcrosshair::i18n::text("cli.component.overlay")
+                                    : cppcrosshair::i18n::text("cli.component.editor")) << "\n";
     return 0;
 }
 
 int handleEditor(int argc, char* argv[]) {
     if (argc < 3) {
-        std::cerr << "Missing editor command.\n"
+        std::cerr << cppcrosshair::i18n::text("cli.error.editor_missing") << "\n"
                   << "Run 'cppcrosshair editor --help' to see available commands.\n";
         return 2;
     }
@@ -647,7 +635,7 @@ int handleEditor(int argc, char* argv[]) {
     const std::string action = argv[2];
     if (isHelpToken(action)) {
         if (argc != 3) {
-            std::cerr << "Unexpected argument after editor help.\n"
+            std::cerr << cppcrosshair::i18n::text("cli.error.editor_help_argument") << "\n"
                       << "Run 'cppcrosshair editor --help' for usage.\n";
             return 2;
         }
@@ -661,14 +649,15 @@ int handleEditor(int argc, char* argv[]) {
 
     if (action != "start" && action != "stop" &&
         action != "restart" && action != "status" && action != "switch") {
-        std::cerr << "Unknown editor command: '" << action << "'.\n"
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.editor_unknown", action) << "\n"
                   << "Run 'cppcrosshair editor --help' to see available commands.\n";
         return 2;
     }
 
     if (argc > 3) {
-        std::cerr << "Unexpected argument for 'editor " << action
-                  << "': '" << argv[3] << "'.\n"
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.editor_argument", action, std::string(argv[3])) << "\n"
                   << "Run 'cppcrosshair editor --help' to see available commands.\n";
         return 2;
     }
@@ -677,13 +666,13 @@ int handleEditor(int argc, char* argv[]) {
         if (!ensureRunning(Service::Editor, true)) {
             return 1;
         }
-        std::cout << "Editor is running.\n";
+        std::cout << cppcrosshair::i18n::text("cli.editor.running") << "\n";
         return 0;
     }
 
     if (action == "stop") {
         if (!stopService(Service::Editor)) return 1;
-        std::cout << "Editor stopped.\n";
+        std::cout << cppcrosshair::i18n::text("cli.editor.stopped") << "\n";
         return 0;
     }
 
@@ -692,7 +681,7 @@ int handleEditor(int argc, char* argv[]) {
         if (!ensureRunning(Service::Editor, true)) {
             return 1;
         }
-        std::cout << "Editor restarted.\n";
+        std::cout << cppcrosshair::i18n::text("cli.editor.restarted") << "\n";
         return 0;
     }
 
@@ -700,12 +689,12 @@ int handleEditor(int argc, char* argv[]) {
         return switchService(Service::Editor);
     }
 
-    return showStatus(Service::Editor, "Editor");
+    return showStatus(Service::Editor, cppcrosshair::i18n::text("cli.component.editor"));
 }
 
 int handleOverlay(int argc, char* argv[]) {
     if (argc < 3) {
-        std::cerr << "Missing overlay command.\n"
+        std::cerr << cppcrosshair::i18n::text("cli.error.overlay_missing") << "\n"
                   << "Run 'cppcrosshair overlay --help' to see available commands.\n";
         return 2;
     }
@@ -713,7 +702,7 @@ int handleOverlay(int argc, char* argv[]) {
     const std::string action = argv[2];
     if (isHelpToken(action)) {
         if (argc != 3) {
-            std::cerr << "Unexpected argument after overlay help.\n"
+            std::cerr << cppcrosshair::i18n::text("cli.error.overlay_help_argument") << "\n"
                       << "Run 'cppcrosshair overlay --help' for usage.\n";
             return 2;
         }
@@ -728,7 +717,8 @@ int handleOverlay(int argc, char* argv[]) {
     if (action != "start" && action != "stop" && action != "restart" &&
         action != "status" && action != "show" && action != "hide" &&
         action != "toggle" && action != "switch") {
-        std::cerr << "Unknown overlay command: '" << action << "'.\n"
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.overlay_unknown", action) << "\n"
                   << "Run 'cppcrosshair overlay --help' to see available commands.\n";
         return 2;
     }
@@ -747,8 +737,8 @@ int handleOverlay(int argc, char* argv[]) {
         }
 
         if (!backendAllowed) {
-            std::cerr << "Command 'overlay " << action
-                      << "' does not accept options.\n"
+            std::cerr << cppcrosshair::i18n::format(
+                "cli.error.overlay_options_not_allowed", action) << "\n"
                       << "Run 'cppcrosshair overlay --help' to see available commands.\n";
             return 2;
         }
@@ -756,7 +746,7 @@ int handleOverlay(int argc, char* argv[]) {
         std::string value;
         if (argument == "--backend") {
             if (backendOptionSpecified || index + 1 >= argc) {
-                std::cerr << "--backend requires exactly one value: auto, wayland or x11.\n"
+                std::cerr << cppcrosshair::i18n::text("cli.error.backend_requires_value") << "\n"
                           << "Run 'cppcrosshair overlay --help' for usage.\n";
                 return 2;
             }
@@ -764,21 +754,22 @@ int handleOverlay(int argc, char* argv[]) {
             value = argv[++index];
         } else if (argument.rfind("--backend=", 0) == 0) {
             if (backendOptionSpecified) {
-                std::cerr << "--backend may only be specified once.\n"
+                std::cerr << cppcrosshair::i18n::text("cli.error.backend_duplicate") << "\n"
                           << "Run 'cppcrosshair overlay --help' for usage.\n";
                 return 2;
             }
             backendOptionSpecified = true;
             value = argument.substr(10);
         } else {
-            std::cerr << "Unknown overlay option: '" << argument << "'.\n"
+            std::cerr << cppcrosshair::i18n::format(
+                "cli.error.overlay_option_unknown", argument) << "\n"
                       << "Run 'cppcrosshair overlay --help' to see available commands.\n";
             return 2;
         }
 
         if (value != "auto" && value != "wayland" && value != "x11") {
-            std::cerr << "Invalid backend '" << value
-                      << "'. Choose auto, wayland or x11.\n"
+            std::cerr << cppcrosshair::i18n::format(
+                "cli.error.backend_invalid", value) << "\n"
                       << "Run 'cppcrosshair overlay --help' for usage.\n";
             return 2;
         }
@@ -786,10 +777,9 @@ int handleOverlay(int argc, char* argv[]) {
     }
 
     if (backendOptionSpecified && backend != "auto" && !backendBuilt(backend)) {
-        std::cerr << "The " << backend << " backend was not built into this package.\n"
-                  << "Rebuild with -DCPPCROSSHAIR_ENABLE_"
-                  << (backend == "wayland" ? "WAYLAND" : "X11")
-                  << "=ON.\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.error.backend_not_built", backend,
+            backend == "wayland" ? std::string("WAYLAND") : std::string("X11")) << "\n";
         return 1;
     }
 
@@ -797,13 +787,13 @@ int handleOverlay(int argc, char* argv[]) {
         if (!ensureRunning(Service::Overlay, false, backend)) {
             return 1;
         }
-        std::cout << "Overlay is running.\n";
+        std::cout << cppcrosshair::i18n::text("cli.overlay.running") << "\n";
         return 0;
     }
 
     if (action == "stop") {
         if (!stopService(Service::Overlay)) return 1;
-        std::cout << "Overlay stopped.\n";
+        std::cout << cppcrosshair::i18n::text("cli.overlay.stopped") << "\n";
         return 0;
     }
 
@@ -812,12 +802,12 @@ int handleOverlay(int argc, char* argv[]) {
         if (!ensureRunning(Service::Overlay, false, backend)) {
             return 1;
         }
-        std::cout << "Overlay restarted.\n";
+        std::cout << cppcrosshair::i18n::text("cli.overlay.restarted") << "\n";
         return 0;
     }
 
     if (action == "status") {
-        return showStatus(Service::Overlay, "Overlay");
+        return showStatus(Service::Overlay, cppcrosshair::i18n::text("cli.component.overlay"));
     }
 
     if (action == "switch") {
@@ -827,11 +817,11 @@ int handleOverlay(int argc, char* argv[]) {
     if (action == "hide") {
         std::string response;
         if (!queryStatus(Service::Overlay, response)) {
-            std::cout << "Overlay is not running.\n";
+            std::cout << cppcrosshair::i18n::text("cli.overlay.not_running") << "\n";
             return 0;
         }
         if (!cppcrosshair::ipc::request(Service::Overlay, "HIDE", response)) {
-            std::cerr << "Cannot contact the overlay.\n";
+            std::cerr << cppcrosshair::i18n::text("cli.error.cannot_contact_overlay") << "\n";
             return 1;
         }
         std::cout << response << "\n";
@@ -857,14 +847,13 @@ int handleOverlay(int argc, char* argv[]) {
             if (!ensureRunning(Service::Overlay, false, backend)) {
                 return 1;
             }
-            std::cout << "Overlay started and shown.\n";
+            std::cout << cppcrosshair::i18n::text("cli.overlay.started_shown") << "\n";
             return 0;
         }
         if (backendOptionSpecified && backend != "auto" &&
             response.find("backend=" + backend) == std::string::npos) {
-            std::cerr << "Overlay is already running with a different backend. "
-                         "Use 'cppcrosshair overlay restart --backend "
-                      << backend << "' to switch it.\n";
+            std::cerr << cppcrosshair::i18n::format(
+                "cli.error.overlay_backend_mismatch", backend) << "\n";
             return 1;
         }
         if (!cppcrosshair::ipc::request(Service::Overlay, "TOGGLE", response)) {
@@ -878,6 +867,61 @@ int handleOverlay(int argc, char* argv[]) {
     return 2;
 }
 
+int handleLanguage(QCoreApplication& application, int argc, char* argv[]) {
+    if (argc == 3 && (std::string(argv[2]) == "--help" ||
+                      std::string(argv[2]) == "-h")) {
+        std::cout << cppcrosshair::i18n::text("cli.language.usage") << "\n";
+        return 0;
+    }
+    if (argc > 3) {
+        std::cerr << cppcrosshair::i18n::text("cli.language.usage") << "\n";
+        return 2;
+    }
+
+    auto config = cppcrosshair::loadConfig();
+    if (argc == 2) {
+        const std::string configured =
+            config.language == "system" ? cppcrosshair::i18n::text("cli.language.system")
+            : config.language == "ru" ? cppcrosshair::i18n::text("cli.language.russian")
+                                      : cppcrosshair::i18n::text("cli.language.english");
+        const QString effective =
+            cppcrosshair::i18n::effectiveLanguage(config.language);
+        const std::string effectiveName = effective == "ru"
+            ? cppcrosshair::i18n::text("cli.language.russian")
+            : cppcrosshair::i18n::text("cli.language.english");
+        std::cout << cppcrosshair::i18n::format(
+            "cli.language.current", configured, effectiveName) << "\n";
+        return 0;
+    }
+
+    const std::string requested = argv[2];
+    if (requested != "system" && requested != "en" && requested != "ru") {
+        std::cerr << cppcrosshair::i18n::format(
+            "cli.language.invalid", requested) << "\n";
+        return 2;
+    }
+
+    config.language = requested;
+    if (!cppcrosshair::saveConfig(config)) {
+        std::cerr << cppcrosshair::i18n::text("cli.language.save_failed") << "\n";
+        return 1;
+    }
+
+    cppcrosshair::i18n::installTranslations(application, config.language);
+    std::string response;
+    cppcrosshair::ipc::request(Service::Editor, "RELOAD_LANGUAGE", response);
+    cppcrosshair::ipc::request(Service::Overlay, "RELOAD_LANGUAGE", response);
+
+    const QString effective =
+        cppcrosshair::i18n::effectiveLanguage(config.language);
+    const std::string languageName = effective == "ru"
+        ? cppcrosshair::i18n::text("cli.language.russian")
+        : cppcrosshair::i18n::text("cli.language.english");
+    std::cout << cppcrosshair::i18n::format(
+        "cli.language.updated", languageName) << "\n";
+    return 0;
+}
+
 int printUsageError(const std::string& error, const std::string& helpCommand) {
     std::cerr << error << "\nRun '" << helpCommand << "' for usage.\n";
     return 2;
@@ -886,6 +930,9 @@ int printUsageError(const std::string& error, const std::string& helpCommand) {
 } // namespace
 
 int main(int argc, char* argv[]) {
+    QCoreApplication application(argc, argv);
+    cppcrosshair::i18n::installTranslations(
+        application, cppcrosshair::loadConfig().language);
     if (argc == 1) {
         printRootHelp();
         return 0;
@@ -894,8 +941,9 @@ int main(int argc, char* argv[]) {
     const std::string command = argv[1];
     if (command == "--help" || command == "-h") {
         if (argc != 2) {
-            return printUsageError("Unexpected argument after global help.",
-                                   "cppcrosshair --help");
+            return printUsageError(
+                cppcrosshair::i18n::text("cli.error.unexpected_global_help"),
+                "cppcrosshair --help");
         }
         printRootHelp();
         return 0;
@@ -915,14 +963,15 @@ int main(int argc, char* argv[]) {
             return 0;
         }
         return printUsageError(
-            "Unknown help topic. Choose 'editor' or 'overlay'.",
+            cppcrosshair::i18n::text("cli.error.unknown_help_topic"),
             "cppcrosshair --help");
     }
 
     if (command == "version" || command == "--version" || command == "-v") {
         if (argc != 2) {
-            return printUsageError("Unexpected argument after version.",
-                                   "cppcrosshair --help");
+            return printUsageError(
+                cppcrosshair::i18n::text("cli.error.unexpected_version_argument"),
+                "cppcrosshair --help");
         }
         std::cout << "CppCrosshair " << CPP_CROSSHAIR_VERSION << "\n";
         return 0;
@@ -930,11 +979,14 @@ int main(int argc, char* argv[]) {
 
     if (command == "status") {
         if (argc != 2) {
-            return printUsageError("The status command does not accept arguments.",
-                                   "cppcrosshair --help");
+            return printUsageError(
+                cppcrosshair::i18n::text("cli.error.status_arguments"),
+                "cppcrosshair --help");
         }
-        const int overlay = showStatus(Service::Overlay, "Overlay");
-        const int editor = showStatus(Service::Editor, "Editor");
+        const int overlay = showStatus(
+            Service::Overlay, cppcrosshair::i18n::text("cli.component.overlay"));
+        const int editor = showStatus(
+            Service::Editor, cppcrosshair::i18n::text("cli.component.editor"));
         return overlay == 0 || editor == 0 ? 0 : 3;
     }
 
@@ -944,8 +996,12 @@ int main(int argc, char* argv[]) {
     if (command == "overlay") {
         return handleOverlay(argc, argv);
     }
+    if (command == "language") {
+        return handleLanguage(application, argc, argv);
+    }
 
-    std::cerr << "Unknown command: '" << command << "'.\n"
+    std::cerr << cppcrosshair::i18n::format(
+        "cli.error.unknown_command", command) << "\n"
               << "Run 'cppcrosshair --help' to see available commands.\n";
     return 2;
 }
