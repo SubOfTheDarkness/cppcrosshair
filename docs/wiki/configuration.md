@@ -55,4 +55,4 @@ The image path may point to another XPM file. Keep that file available while the
 
 ## Shortcuts
 
-Global shortcuts are not configured in `config.ini`. They belong to the compositor or desktop environment. See [Compositor integration](compositor-integration.md).
+Global shortcuts are not configured in `config.ini`. Set them in your desktop environment's keyboard shortcut settings; see the [Keyboard shortcuts section of the user guide](user-guide.md#keyboard-shortcuts).
