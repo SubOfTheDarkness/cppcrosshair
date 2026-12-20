@@ -44,86 +44,10 @@ grep -Fxq "/usr/share/man/ru/man1/cppcrosshair.1" <<< "$RPM_FILES"
 
 echo "Checking Arch package contents..."
 ARCH_FILES="$(tar --zstd -tf "$ARCH_FILE")"
-grep -Eq '(^|/)usr/bin/cppcrosshair
-
-echo "Checking AppImage contents and bundled CLI..."
-APPIMAGE_TMP="$(mktemp -d)"
-trap 'rm -rf "$APPIMAGE_TMP"' EXIT
-(
-    cd "$APPIMAGE_TMP"
-    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --appimage-extract >/dev/null
-)
-APPDIR="$APPIMAGE_TMP/squashfs-root"
-test -x "$APPDIR/usr/bin/cppcrosshair"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
-test -f "$APPDIR/usr/share/man/man1/cppcrosshair.1"
-test -f "$APPDIR/usr/share/man/ru/man1/cppcrosshair.1"
-"$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
-"$APPDIR/usr/bin/cppcrosshair" help >/dev/null
-
-echo "All release artifacts passed metadata and startup checks."
- <<< "$ARCH_FILES"
-grep -Eq '(^|/)usr/libexec/cppcrosshair/cppcrosshair-overlay
-
-echo "Checking AppImage contents and bundled CLI..."
-APPIMAGE_TMP="$(mktemp -d)"
-trap 'rm -rf "$APPIMAGE_TMP"' EXIT
-(
-    cd "$APPIMAGE_TMP"
-    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --appimage-extract >/dev/null
-)
-APPDIR="$APPIMAGE_TMP/squashfs-root"
-test -x "$APPDIR/usr/bin/cppcrosshair"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
-test -f "$APPDIR/usr/share/man/man1/cppcrosshair.1"
-test -f "$APPDIR/usr/share/man/ru/man1/cppcrosshair.1"
-"$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
-"$APPDIR/usr/bin/cppcrosshair" help >/dev/null
-
-echo "All release artifacts passed metadata and startup checks."
- <<< "$ARCH_FILES"
-grep -Eq '(^|/)usr/share/man/man1/cppcrosshair.1
-
-echo "Checking AppImage contents and bundled CLI..."
-APPIMAGE_TMP="$(mktemp -d)"
-trap 'rm -rf "$APPIMAGE_TMP"' EXIT
-(
-    cd "$APPIMAGE_TMP"
-    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --appimage-extract >/dev/null
-)
-APPDIR="$APPIMAGE_TMP/squashfs-root"
-test -x "$APPDIR/usr/bin/cppcrosshair"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
-test -f "$APPDIR/usr/share/man/man1/cppcrosshair.1"
-test -f "$APPDIR/usr/share/man/ru/man1/cppcrosshair.1"
-"$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
-"$APPDIR/usr/bin/cppcrosshair" help >/dev/null
-
-echo "All release artifacts passed metadata and startup checks."
- <<< "$ARCH_FILES"
-grep -Eq '(^|/)usr/share/man/ru/man1/cppcrosshair.1
-
-echo "Checking AppImage contents and bundled CLI..."
-APPIMAGE_TMP="$(mktemp -d)"
-trap 'rm -rf "$APPIMAGE_TMP"' EXIT
-(
-    cd "$APPIMAGE_TMP"
-    APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE_FILE" --appimage-extract >/dev/null
-)
-APPDIR="$APPIMAGE_TMP/squashfs-root"
-test -x "$APPDIR/usr/bin/cppcrosshair"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-overlay"
-test -x "$APPDIR/usr/libexec/cppcrosshair/cppcrosshair-editor"
-test -f "$APPDIR/usr/share/man/man1/cppcrosshair.1"
-test -f "$APPDIR/usr/share/man/ru/man1/cppcrosshair.1"
-"$APPDIR/usr/bin/cppcrosshair" --version | grep -F "CppCrosshair $VERSION"
-"$APPDIR/usr/bin/cppcrosshair" help >/dev/null
-
-echo "All release artifacts passed metadata and startup checks."
- <<< "$ARCH_FILES"
+awk '$0 ~ /(^|\/)usr\/bin\/cppcrosshair$/ { found = 1 } END { exit !found }' <<< "$ARCH_FILES"
+awk '$0 ~ /(^|\/)usr\/libexec\/cppcrosshair\/cppcrosshair-overlay$/ { found = 1 } END { exit !found }' <<< "$ARCH_FILES"
+awk '$0 ~ /(^|\/)usr\/share\/man\/man1\/cppcrosshair\.1$/ { found = 1 } END { exit !found }' <<< "$ARCH_FILES"
+awk '$0 ~ /(^|\/)usr\/share\/man\/ru\/man1\/cppcrosshair\.1$/ { found = 1 } END { exit !found }' <<< "$ARCH_FILES"
 ARCH_INFO="$(tar --zstd -xOf "$ARCH_FILE" .PKGINFO)"
 grep -Fq "pkgname = cppcrosshair" <<< "$ARCH_INFO"
 grep -Fq "pkgver = $VERSION-$PACKAGE_RELEASE" <<< "$ARCH_INFO"
