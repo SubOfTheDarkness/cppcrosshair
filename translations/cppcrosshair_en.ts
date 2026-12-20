@@ -279,10 +279,10 @@ Commands:
   log -f      Follow new log entries
 
 Options for start, restart, show and toggle:
-  --backend auto|wayland|x11  Select rendering backend
+  --backend auto|wayland|x11|win32  Select rendering backend
   -h, --help                  Show this help
 
-The default backend is auto: native Wayland first, then X11/XWayland.
+The default backend is auto: Win32 on Windows; native Wayland first, then X11/XWayland on Linux.
 An explicitly selected backend does not silently fall back.
 Log help: 'cppcrosshair overlay log --help'.</source>
         <translation>Usage: cppcrosshair overlay &lt;command&gt; [options]
@@ -300,10 +300,10 @@ Commands:
   log -f      Follow new log entries
 
 Options for start, restart, show and toggle:
-  --backend auto|wayland|x11  Select rendering backend
+  --backend auto|wayland|x11|win32  Select rendering backend
   -h, --help                  Show this help
 
-The default backend is auto: native Wayland first, then X11/XWayland.
+The default backend is auto: Win32 on Windows; native Wayland first, then X11/XWayland on Linux.
 An explicitly selected backend does not silently fall back.
 Log help: 'cppcrosshair overlay log --help'.</translation>
     </message>
@@ -518,8 +518,8 @@ Without an argument, show the current language setting.</translation>
         <translation>Command 'overlay %1' does not accept options.</translation>
     </message>
     <message id="cli.error.backend_requires_value">
-        <source>--backend requires exactly one value: auto, wayland or x11.</source>
-        <translation>--backend requires exactly one value: auto, wayland or x11.</translation>
+        <source>--backend requires exactly one value: auto, wayland, x11 or win32.</source>
+        <translation>--backend requires exactly one value: auto, wayland, x11 or win32.</translation>
     </message>
     <message id="cli.error.backend_duplicate">
         <source>--backend may only be specified once.</source>
@@ -530,8 +530,8 @@ Without an argument, show the current language setting.</translation>
         <translation>Unknown overlay option: '%1'.</translation>
     </message>
     <message id="cli.error.backend_invalid">
-        <source>Invalid backend '%1'. Choose auto, wayland or x11.</source>
-        <translation>Invalid backend '%1'. Choose auto, wayland or x11.</translation>
+        <source>Invalid backend '%1'. Choose auto, wayland, x11 or win32.</source>
+        <translation>Invalid backend '%1'. Choose auto, wayland, x11 or win32.</translation>
     </message>
     <message id="cli.error.backend_not_built">
         <source>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</source>
@@ -590,16 +590,16 @@ Without an argument, show the current language setting.</translation>
         <translation>Overlay</translation>
     </message>
     <message id="overlay.usage">
-        <source>Usage: cppcrosshair-overlay [--backend auto|wayland|x11]</source>
-        <translation>Usage: cppcrosshair-overlay [--backend auto|wayland|x11]</translation>
+        <source>Usage: cppcrosshair-overlay [--backend auto|wayland|x11|win32]</source>
+        <translation>Usage: cppcrosshair-overlay [--backend auto|wayland|x11|win32]</translation>
     </message>
     <message id="overlay.backend_not_built">
         <source>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</source>
         <translation>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</translation>
     </message>
     <message id="overlay.backend.invalid">
-        <source>Invalid backend '%1'. Choose auto, wayland or x11.</source>
-        <translation>Invalid backend '%1'. Choose auto, wayland or x11.</translation>
+        <source>Invalid backend '%1'. Choose auto, wayland, x11 or win32.</source>
+        <translation>Invalid backend '%1'. Choose auto, wayland, x11 or win32.</translation>
     </message>
     <message id="overlay.wayland_display_unset">
         <source>Wayland backend was requested, but WAYLAND_DISPLAY is not set.</source>
