@@ -1,6 +1,7 @@
 #include "editor-window.h"
 #include "ui_overlay_editor_window.h"
 #include "config.hpp"
+#include "i18n.hpp"
 #include "terminal-about-dialog.h"
 #include "pixel-canvas.h"
 #include "icon.xpm"
@@ -11,6 +12,10 @@
 #include <QRegularExpression>
 #include <QPushButton>
 #include <QMap>
+#include <QComboBox>
+#include <QSignalBlocker>
+#include <QEvent>
+#include <QCoreApplication>
 
 #include <filesystem>
 
@@ -25,6 +30,11 @@ EditorWindow::EditorWindow(QWidget* parent)
     const auto config = cppcrosshair::loadConfig();
     ui->xoffset_spin->setValue(config.offsetX);
     ui->yoffset_spin->setValue(config.offsetY);
+    const int languageIndex =
+        ui->sett_language_combo->findData(QString::fromStdString(config.language));
+    if (languageIndex >= 0) {
+        ui->sett_language_combo->setCurrentIndex(languageIndex);
+    }
 
     // Process control and hotkey controls are deliberately not connected:
     // all runtime management belongs to the cppcrosshair CLI.
@@ -41,11 +51,57 @@ EditorWindow::EditorWindow(QWidget* parent)
             ui->pixel_canvas, &PixelCanvas::clearCanvas);
     connect(ui->sett_about_btn, &QPushButton::clicked,
             this, &EditorWindow::showAboutDialog);
+    connect(ui->sett_language_combo, &QComboBox::currentIndexChanged,
+            this, [this](int index) {
+                const std::string language =
+                    ui->sett_language_combo->itemData(index).toString().toStdString();
+                auto config = cppcrosshair::loadConfig();
+                config.language = language;
+                if (!cppcrosshair::saveConfig(config)) {
+                    const QSignalBlocker blocker(ui->sett_language_combo);
+                    const int previous =
+                        ui->sett_language_combo->findData(QString::fromStdString(
+                            cppcrosshair::loadConfig().language));
+                    if (previous >= 0) {
+                        ui->sett_language_combo->setCurrentIndex(previous);
+                    }
+                    QMessageBox::warning(
+                        this, cppcrosshair::i18n::qt("editor.warning.title"),
+                        cppcrosshair::i18n::qt("editor.error.language_save"));
+                    return;
+                }
+                if (auto* application = QCoreApplication::instance()) {
+                    cppcrosshair::i18n::installTranslations(
+                        *application, config.language);
+                }
+            });
+    updateWindowTitle();
     loadXpmFile();
 }
 
 EditorWindow::~EditorWindow() {
     delete ui;
+}
+
+void EditorWindow::changeEvent(QEvent* event) {
+    if (event->type() == QEvent::LanguageChange) {
+        ui->retranslateUi(this);
+        const auto config = cppcrosshair::loadConfig();
+        const QSignalBlocker blocker(ui->sett_language_combo);
+        const int languageIndex =
+            ui->sett_language_combo->findData(QString::fromStdString(config.language));
+        if (languageIndex >= 0) {
+            ui->sett_language_combo->setCurrentIndex(languageIndex);
+        }
+        updateWindowTitle();
+    }
+    QWidget::changeEvent(event);
+}
+
+void EditorWindow::updateWindowTitle() {
+    setWindowTitle(cppcrosshair::i18n::qt("editor.window.title_version")
+        .arg(cppcrosshair::i18n::qt("editor.window.title"))
+        .arg(QCoreApplication::applicationVersion()));
 }
 
 void EditorWindow::setupPalette() {
@@ -91,14 +147,16 @@ void EditorWindow::saveXpmFile() {
     std::error_code error;
     std::filesystem::create_directories(directory, error);
     if (error) {
-        QMessageBox::critical(this, "Error", "Cannot create the configuration directory.");
+        QMessageBox::critical(this, cppcrosshair::i18n::qt("editor.error.title"),
+                              cppcrosshair::i18n::qt("editor.error.config_directory"));
         return;
     }
 
     const QString path = QString::fromStdString(directory + "/crosshair.xpm");
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::critical(this, "Error", "Cannot create crosshair.xpm.");
+        QMessageBox::critical(this, cppcrosshair::i18n::qt("editor.error.title"),
+                              cppcrosshair::i18n::qt("editor.error.crosshair_file"));
         return;
     }
 
@@ -136,18 +194,19 @@ void EditorWindow::saveXpmFile() {
     out << "};\n";
     file.close();
 
-    cppcrosshair::Config config;
+    auto config = cppcrosshair::loadConfig();
     config.xpmPath = path.toStdString();
     config.offsetX = ui->xoffset_spin->value();
     config.offsetY = ui->yoffset_spin->value();
 
     if (!cppcrosshair::saveConfig(config)) {
-        QMessageBox::warning(this, "Warning",
-            "Crosshair saved, but config.ini could not be updated.");
+        QMessageBox::warning(this, cppcrosshair::i18n::qt("editor.warning.title"),
+            cppcrosshair::i18n::qt("editor.warning.config_saved_partial"));
         return;
     }
 
-    QMessageBox::information(this, "Success", "Configuration successfully saved!");
+    QMessageBox::information(this, cppcrosshair::i18n::qt("editor.success.title"),
+                             cppcrosshair::i18n::qt("editor.success.saved"));
 }
 
 void EditorWindow::loadXpmFile() {
@@ -187,5 +246,5 @@ void EditorWindow::loadXpmFile() {
 
 void EditorWindow::showAboutDialog() {
     TerminalAboutDialog::showAbout(
-        this, "Cross-platform pixel-art crosshair editor for CppCrosshair.");
+        this, cppcrosshair::i18n::qt("editor.about.description"));
 }
