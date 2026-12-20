@@ -195,6 +195,7 @@ set_target_properties(cppcrosshair-editor PROPERTIES
 cppcrosshair_set_warnings(cppcrosshair-editor)
 
 if(WIN32)
+    target_link_libraries(cppcrosshair-editor PRIVATE user32)
     foreach(target cppcrosshair-editor cppcrosshair-overlay)
         target_compile_definitions(${target} PRIVATE
             WINVER=0x0A00
@@ -277,6 +278,7 @@ set(CPP_CROSSHAIR_DEB_DEPENDS
     "libc6"
     "libqt6widgets6 (>= 6.0)"
     "libqt6gui6 (>= 6.0)"
+    "libqt6network6 (>= 6.0)"
 )
 if(CPPCROSSHAIR_ENABLE_X11)
     list(APPEND CPP_CROSSHAIR_DEB_DEPENDS
