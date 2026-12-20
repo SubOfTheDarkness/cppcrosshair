@@ -250,13 +250,29 @@ private:
             return false;
         }
 
-        const POINT primaryOrigin {0, 0};
-        const HMONITOR monitor =
-            MonitorFromPoint(primaryOrigin, MONITOR_DEFAULTTOPRIMARY);
         MONITORINFO info {};
         info.cbSize = sizeof(info);
-        if (!monitor || !GetMonitorInfoW(monitor, &info)) {
+        const BOOL foundPrimary = EnumDisplayMonitors(
+            nullptr, nullptr,
+            [](HMONITOR monitor, HDC, LPRECT, LPARAM data) -> BOOL {
+                auto* monitorInfo = reinterpret_cast<MONITORINFO*>(data);
+                MONITORINFO candidate {};
+                candidate.cbSize = sizeof(candidate);
+                if (GetMonitorInfoW(monitor, &candidate) &&
+                    (candidate.dwFlags & MONITORINFOF_PRIMARY) != 0) {
+                    *monitorInfo = candidate;
+                    return FALSE;
+                }
+                return TRUE;
+            },
+            reinterpret_cast<LPARAM>(&info));
+        if (foundPrimary == FALSE &&
+            (info.dwFlags & MONITORINFOF_PRIMARY) == 0) {
             setError(error, win32Error(QStringLiteral("Could not query primary monitor")));
+            return false;
+        }
+        if ((info.dwFlags & MONITORINFOF_PRIMARY) == 0) {
+            setError(error, QStringLiteral("Windows did not report a primary monitor"));
             return false;
         }
 
