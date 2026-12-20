@@ -2,7 +2,7 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US" sourcelanguage="en_US">
 <context>
-    <name>CppCrosshair</name>
+    <name></name>
     <message id="editor.window.title">
         <source>Crosshair Editor</source>
         <translation>Crosshair Editor</translation>
