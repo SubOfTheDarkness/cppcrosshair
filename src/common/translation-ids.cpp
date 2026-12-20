@@ -147,6 +147,10 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("cli.overlay.visible");
     //% "Overlay is hidden."
     (void)qtTrId("cli.overlay.hidden");
+    //% "Cannot remove old log %1: %2"
+    (void)qtTrId("cli.log.remove_failed");
+    //% "Cannot open log %1: %2"
+    (void)qtTrId("cli.log.create_failed");
     //% "%1: stopped"
     (void)qtTrId("cli.status.stopped");
     //% "No %1 log file exists at %2."
