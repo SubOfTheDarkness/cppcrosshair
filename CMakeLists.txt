@@ -155,7 +155,6 @@ set_target_properties(cppcrosshair-editor PROPERTIES
     AUTOMOC ON
     AUTOUIC ON
     AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/src/editor"
-    AUTOUIC_OPTIONS --idbased
 )
 target_compile_options(cppcrosshair-editor PRIVATE -Wall -Wextra -Wpedantic)
 
