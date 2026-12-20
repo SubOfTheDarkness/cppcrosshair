@@ -121,7 +121,7 @@ public:
         const QString path = QDir(directory).filePath(
             QString::fromLatin1(serviceName(service)) + QStringLiteral(".lock"));
         lock_ = std::make_unique<QLockFile>(path);
-        lock_->setStaleLockTime(0);
+        // Keep Qt's PID/host-based stale-lock recovery for crashed processes.
         if (!lock_->tryLock(0)) {
             lock_.reset();
             return false;
