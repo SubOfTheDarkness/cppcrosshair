@@ -129,7 +129,21 @@ jobs:
           grep -F "Команды:" <<< "$ru_help"
           ru_overlay_help="$("$manager" overlay --help)"
           grep -F "Запустить оверлей" <<< "$ru_overlay_help"
+
+          set +e
+          overlay_ru_error="$("$overlay" --backend invalid 2>&1)"
+          overlay_ru_status=$?
+          set -e
+          test "$overlay_ru_status" -eq 2
+          grep -F "Недопустимый бэкенд 'invalid'." <<< "$overlay_ru_error"
+
           "$manager" language en
+          set +e
+          overlay_en_error="$("$overlay" --backend invalid 2>&1)"
+          overlay_en_status=$?
+          set -e
+          test "$overlay_en_status" -eq 2
+          grep -F "Invalid backend 'invalid'." <<< "$overlay_en_error"
           en_help="$("$manager" help)"
           grep -F "Commands:" <<< "$en_help"
           "$manager" language system
