@@ -354,6 +354,43 @@ jobs:
             grep -F "The $MISSING_BACKEND backend was not built into this package." <<< "$overlay_output"
           fi
 
+  arch-current-qt:
+    name: Build (Arch Linux / current Qt)
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: pacman -Syu --noconfirm --needed base-devel cmake pkgconf qt6-base qt6-tools libx11 libxext libxpm libxrender wayland
+
+      - name: Build with current Arch Qt
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCPPCROSSHAIR_ENABLE_X11=ON \
+            -DCPPCROSSHAIR_ENABLE_WAYLAND=ON
+          cmake --build build --parallel 2
+
+      - name: Verify Russian and English ID lookups
+        run: |
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/cppcrosshair-arch-config"
+          manager="$PWD/build/cppcrosshair"
+          ru_set="$("$manager" language ru 2>&1)"
+          grep -F "Язык изменён: русский." <<< "$ru_set"
+          ! grep -F "Translation catalogue has no working ID entries" <<< "$ru_set"
+          ru_help="$("$manager" help 2>&1)"
+          grep -F "Использование: cppcrosshair" <<< "$ru_help"
+          ! grep -F "cli." <<< "$ru_help"
+
+          en_set="$("$manager" language en 2>&1)"
+          grep -F "Language set to English." <<< "$en_set"
+          ! grep -F "Translation catalogue has no working ID entries" <<< "$en_set"
+          en_help="$("$manager" help 2>&1)"
+          grep -F "Usage: cppcrosshair" <<< "$en_help"
+          ! grep -F "cli." <<< "$en_help"
+
   release-packages:
     name: Release package smoke test
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
