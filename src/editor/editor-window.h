@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QWidget>
+
+class QEvent;
 #include <QColor>
 #include <memory>
 
@@ -17,8 +19,12 @@ private slots:
     void cancelChanges();
     void showAboutDialog();
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     Ui::overlay_editor_window* ui;
     void setupPalette();
+    void updateWindowTitle();
     void loadXpmFile();
 };
