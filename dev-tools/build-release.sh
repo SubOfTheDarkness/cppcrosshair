@@ -86,7 +86,9 @@ for required_file in \
     "$STAGE_DIR/usr/libexec/cppcrosshair/cppcrosshair-editor" \
     "$STAGE_DIR/usr/share/applications/cppcrosshair.desktop" \
     "$STAGE_DIR/usr/share/pixmaps/cppcrosshair.png" \
-    "$STAGE_DIR/usr/share/licenses/cppcrosshair/LICENSE"; do
+    "$STAGE_DIR/usr/share/licenses/cppcrosshair/LICENSE" \
+    "$STAGE_DIR/usr/share/man/man1/cppcrosshair.1" \
+    "$STAGE_DIR/usr/share/man/ru/man1/cppcrosshair.1"; do
     if [[ ! -f "$required_file" ]]; then
         echo "Error: expected staged file is missing: $required_file" >&2
         exit 1
