@@ -1,12 +1,12 @@
 # Compositor integration
 
-Global shortcuts are handled by the compositor or desktop environment. Bind them to the public {tick}cppcrosshair{tick} CLI; there is no need to expose or call the private component executables.
+Global shortcuts are handled by the compositor or desktop environment. Bind them to the public `cppcrosshair` CLI; there is no need to expose or call the private component executables.
 
 ## Global shortcut examples
 
 ### Niri
 
-Add this binding to {tick}~/.config/niri/config.kdl{tick}:
+Add this binding to `~/.config/niri/config.kdl`:
 
 ```kdl
 Mod+Shift+C { spawn "cppcrosshair" "overlay" "toggle"; }
@@ -14,7 +14,7 @@ Mod+Shift+C { spawn "cppcrosshair" "overlay" "toggle"; }
 
 ### Hyprland
 
-Add this binding to {tick}~/.config/hypr/hyprland.conf{tick}:
+Add this binding to `~/.config/hypr/hyprland.conf`:
 
 ```ini
 bind = SUPER SHIFT, C, exec, cppcrosshair overlay toggle
@@ -22,13 +22,13 @@ bind = SUPER SHIFT, C, exec, cppcrosshair overlay toggle
 
 ### Sway
 
-Add this binding to {tick}~/.config/sway/config{tick}:
+Add this binding to `~/.config/sway/config`:
 
 ```ini
 bindsym $mod+Shift+c exec cppcrosshair overlay toggle
 ```
 
-The examples use {tick}overlay toggle{tick}, which starts the overlay visibly when it is stopped and otherwise switches its visibility.
+The examples use `overlay toggle`, which starts the overlay visibly when it is stopped and otherwise switches its visibility.
 
 ## Launch the editor from the application menu
 
