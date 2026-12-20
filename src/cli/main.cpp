@@ -580,9 +580,11 @@ int handleLog(Service service, int argc, char* argv[], int firstArgument) {
         if (isHelpToken(argument)) {
             if (argc != firstArgument + 1) {
                 std::cerr << cppcrosshair::i18n::text("cli.log.help_unexpected") << "\n"
-                          << "Run 'cppcrosshair "
-                          << cppcrosshair::ipc::serviceName(service)
-                          << " log --help' for log usage.\n";
+                          << cppcrosshair::i18n::format(
+                              "cli.help.log_usage",
+                              std::string("cppcrosshair ") +
+                                  cppcrosshair::ipc::serviceName(service) +
+                                  " log --help") << "\n";
                 return 2;
             }
             printLogHelp(service);
@@ -642,7 +644,8 @@ int switchService(Service service) {
 int handleEditor(int argc, char* argv[]) {
     if (argc < 3) {
         std::cerr << cppcrosshair::i18n::text("cli.error.editor_missing") << "\n"
-                  << "Run 'cppcrosshair editor --help' to see available commands.\n";
+                  << cppcrosshair::i18n::format(
+                      "cli.help.commands", std::string("cppcrosshair editor --help")) << "\n";
         return 2;
     }
 
@@ -650,7 +653,8 @@ int handleEditor(int argc, char* argv[]) {
     if (isHelpToken(action)) {
         if (argc != 3) {
             std::cerr << cppcrosshair::i18n::text("cli.error.editor_help_argument") << "\n"
-                      << "Run 'cppcrosshair editor --help' for usage.\n";
+                      << cppcrosshair::i18n::format(
+                          "cli.help.usage", std::string("cppcrosshair editor --help")) << "\n";
             return 2;
         }
         printEditorHelp();
@@ -665,14 +669,16 @@ int handleEditor(int argc, char* argv[]) {
         action != "restart" && action != "status" && action != "switch") {
         std::cerr << cppcrosshair::i18n::format(
             "cli.error.editor_unknown", action) << "\n"
-                  << "Run 'cppcrosshair editor --help' to see available commands.\n";
+                  << cppcrosshair::i18n::format(
+                      "cli.help.commands", std::string("cppcrosshair editor --help")) << "\n";
         return 2;
     }
 
     if (argc > 3) {
         std::cerr << cppcrosshair::i18n::format(
             "cli.error.editor_argument", action, std::string(argv[3])) << "\n"
-                  << "Run 'cppcrosshair editor --help' to see available commands.\n";
+                  << cppcrosshair::i18n::format(
+                      "cli.help.commands", std::string("cppcrosshair editor --help")) << "\n";
         return 2;
     }
 
@@ -709,7 +715,8 @@ int handleEditor(int argc, char* argv[]) {
 int handleOverlay(int argc, char* argv[]) {
     if (argc < 3) {
         std::cerr << cppcrosshair::i18n::text("cli.error.overlay_missing") << "\n"
-                  << "Run 'cppcrosshair overlay --help' to see available commands.\n";
+                  << cppcrosshair::i18n::format(
+                          "cli.help.commands", std::string("cppcrosshair overlay --help")) << "\n";
         return 2;
     }
 
@@ -717,7 +724,8 @@ int handleOverlay(int argc, char* argv[]) {
     if (isHelpToken(action)) {
         if (argc != 3) {
             std::cerr << cppcrosshair::i18n::text("cli.error.overlay_help_argument") << "\n"
-                      << "Run 'cppcrosshair overlay --help' for usage.\n";
+                      << cppcrosshair::i18n::format(
+                          "cli.help.usage", std::string("cppcrosshair overlay --help")) << "\n";
             return 2;
         }
         printOverlayHelp();
@@ -733,7 +741,8 @@ int handleOverlay(int argc, char* argv[]) {
         action != "toggle" && action != "switch") {
         std::cerr << cppcrosshair::i18n::format(
             "cli.error.overlay_unknown", action) << "\n"
-                  << "Run 'cppcrosshair overlay --help' to see available commands.\n";
+                  << cppcrosshair::i18n::format(
+                          "cli.help.commands", std::string("cppcrosshair overlay --help")) << "\n";
         return 2;
     }
 
@@ -753,7 +762,8 @@ int handleOverlay(int argc, char* argv[]) {
         if (!backendAllowed) {
             std::cerr << cppcrosshair::i18n::format(
                 "cli.error.overlay_options_not_allowed", action) << "\n"
-                      << "Run 'cppcrosshair overlay --help' to see available commands.\n";
+                      << cppcrosshair::i18n::format(
+                          "cli.help.commands", std::string("cppcrosshair overlay --help")) << "\n";
             return 2;
         }
 
@@ -761,7 +771,8 @@ int handleOverlay(int argc, char* argv[]) {
         if (argument == "--backend") {
             if (backendOptionSpecified || index + 1 >= argc) {
                 std::cerr << cppcrosshair::i18n::text("cli.error.backend_requires_value") << "\n"
-                          << "Run 'cppcrosshair overlay --help' for usage.\n";
+                          << cppcrosshair::i18n::format(
+                          "cli.help.usage", std::string("cppcrosshair overlay --help")) << "\n";
                 return 2;
             }
             backendOptionSpecified = true;
@@ -769,7 +780,8 @@ int handleOverlay(int argc, char* argv[]) {
         } else if (argument.rfind("--backend=", 0) == 0) {
             if (backendOptionSpecified) {
                 std::cerr << cppcrosshair::i18n::text("cli.error.backend_duplicate") << "\n"
-                          << "Run 'cppcrosshair overlay --help' for usage.\n";
+                          << cppcrosshair::i18n::format(
+                          "cli.help.usage", std::string("cppcrosshair overlay --help")) << "\n";
                 return 2;
             }
             backendOptionSpecified = true;
@@ -777,14 +789,16 @@ int handleOverlay(int argc, char* argv[]) {
         } else {
             std::cerr << cppcrosshair::i18n::format(
                 "cli.error.overlay_option_unknown", argument) << "\n"
-                      << "Run 'cppcrosshair overlay --help' to see available commands.\n";
+                      << cppcrosshair::i18n::format(
+                          "cli.help.commands", std::string("cppcrosshair overlay --help")) << "\n";
             return 2;
         }
 
         if (value != "auto" && value != "wayland" && value != "x11") {
             std::cerr << cppcrosshair::i18n::format(
                 "cli.error.backend_invalid", value) << "\n"
-                      << "Run 'cppcrosshair overlay --help' for usage.\n";
+                      << cppcrosshair::i18n::format(
+                          "cli.help.usage", std::string("cppcrosshair overlay --help")) << "\n";
             return 2;
         }
         backend = value;
@@ -937,7 +951,8 @@ int handleLanguage(QCoreApplication& application, int argc, char* argv[]) {
 }
 
 int printUsageError(const std::string& error, const std::string& helpCommand) {
-    std::cerr << error << "\nRun '" << helpCommand << "' for usage.\n";
+    std::cerr << error << "\n" << cppcrosshair::i18n::format(
+        "cli.help.usage", helpCommand) << "\n";
     return 2;
 }
 
@@ -1016,6 +1031,7 @@ int main(int argc, char* argv[]) {
 
     std::cerr << cppcrosshair::i18n::format(
         "cli.error.unknown_command", command) << "\n"
-              << "Run 'cppcrosshair --help' to see available commands.\n";
+              << cppcrosshair::i18n::format(
+                  "cli.help.commands", std::string("cppcrosshair --help")) << "\n";
     return 2;
 }
