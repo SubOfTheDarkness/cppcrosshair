@@ -11,7 +11,7 @@ ARG LINUXDEPLOY_APPIMAGE_PLUGIN_VERSION=1-alpha-20250213-1
 RUN apt-get update && apt-get install --no-install-recommends -y \
     ca-certificates curl wget file desktop-file-utils patchelf \
     build-essential cmake pkg-config \
-    qt6-base-dev qt6-wayland \
+    qt6-base-dev qt6-tools-dev qt6-wayland \
     libx11-dev libxext-dev libxpm-dev libxrender-dev \
     libwayland-dev libwayland-bin \
     libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 \
