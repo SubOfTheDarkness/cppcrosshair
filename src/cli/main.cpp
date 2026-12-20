@@ -96,7 +96,7 @@ void printOverlayVisibilityResponse(const std::string& response) {
     } else if (response == "OK hidden") {
         std::cout << cppcrosshair::i18n::text("cli.overlay.hidden") << "\n";
     } else {
-        std::cout << response << "\n";
+        printOverlayVisibilityResponse(response);
     }
 }
 
@@ -851,7 +851,7 @@ int handleOverlay(int argc, char* argv[]) {
             std::cerr << cppcrosshair::i18n::text("cli.error.cannot_contact_overlay") << "\n";
             return 1;
         }
-        std::cout << response << "\n";
+        printOverlayVisibilityResponse(response);
         return response.rfind("OK", 0) == 0 ? 0 : 1;
     }
 
@@ -871,10 +871,10 @@ int handleOverlay(int argc, char* argv[]) {
             return 1;
         }
         if (!cppcrosshair::ipc::request(Service::Overlay, "TOGGLE", response)) {
-            std::cerr << "Cannot contact the overlay.\n";
+            std::cerr << cppcrosshair::i18n::text("cli.error.cannot_contact_overlay") << "\n";
             return 1;
         }
-        std::cout << response << "\n";
+        printOverlayVisibilityResponse(response);
         return response.rfind("OK", 0) == 0 ? 0 : 1;
     }
 
