@@ -8,20 +8,11 @@
 #endif
 
 #include <QApplication>
-#include <QMetaObject>
 
-#include <atomic>
 #include <iostream>
-#include <thread>
-#include <sys/socket.h>
-#include <unistd.h>
 
 int main(int argc, char* argv[]) {
     using cppcrosshair::ipc::Service;
-
-    // Logs are redirected to a file by the manager; flush each message promptly.
-    std::cout.setf(std::ios::unitbuf);
-    std::cerr.setf(std::ios::unitbuf);
 
     QApplication app(argc, argv);
     QApplication::setApplicationName("CppCrosshair Editor");
@@ -35,62 +26,42 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    const int server = cppcrosshair::ipc::createServer(Service::Editor);
-    if (server < 0) {
+    EditorWindow window;
+    cppcrosshair::ipc::LocalServer server;
+    if (!server.listen(Service::Editor, [&](const std::string& command) -> std::string {
+            if (command == "STATUS" || command == "PING") {
+                return "OK running";
+            }
+
+            if (command == "ACTIVATE") {
+                if (window.isMinimized()) {
+                    window.showNormal();
+                } else {
+                    window.show();
+                }
+                window.raise();
+                window.activateWindow();
+                return "OK activated";
+            }
+
+            if (command == "RELOAD_LANGUAGE") {
+                cppcrosshair::i18n::installTranslations(
+                    app, cppcrosshair::loadConfig().language);
+                return "OK language reloaded";
+            }
+
+            if (command == "STOP") {
+                app.quit();
+                return "OK stopping";
+            }
+
+            return "ERR unknown command";
+        })) {
+        std::cerr << "Could not start editor IPC server: "
+                  << server.errorString().toStdString() << "\n";
         return 1;
     }
 
-    EditorWindow window;
     window.show();
-
-    std::atomic_bool serverRunning {true};
-    std::thread serverThread([&]() {
-        while (serverRunning.load()) {
-            cppcrosshair::ipc::serveOne(
-                server, 200, [&](const std::string& command) -> std::string {
-                    if (command == "STATUS" || command == "PING") {
-                        return "OK running";
-                    }
-
-                    if (command == "ACTIVATE") {
-                        QMetaObject::invokeMethod(&window, [&window]() {
-                            if (window.isMinimized()) {
-                                window.showNormal();
-                            } else {
-                                window.show();
-                            }
-                            window.raise();
-                            window.activateWindow();
-                        }, Qt::QueuedConnection);
-                        return "OK activated";
-                    }
-
-                    if (command == "RELOAD_LANGUAGE") {
-                        QMetaObject::invokeMethod(&app, [&app]() {
-                            cppcrosshair::i18n::installTranslations(
-                                app, cppcrosshair::loadConfig().language);
-                        }, Qt::QueuedConnection);
-                        return "OK language reload queued";
-                    }
-
-                    if (command == "STOP") {
-                        QMetaObject::invokeMethod(&app, [&app]() {
-                            app.quit();
-                        }, Qt::QueuedConnection);
-                        return "OK stopping";
-                    }
-
-                    return "ERR unknown command";
-                });
-        }
-    });
-
-    const int result = app.exec();
-    serverRunning.store(false);
-    shutdown(server, SHUT_RDWR);
-    close(server);
-    serverThread.join();
-    cppcrosshair::ipc::closeServer(Service::Editor, -1);
-
-    return result;
+    return app.exec();
 }

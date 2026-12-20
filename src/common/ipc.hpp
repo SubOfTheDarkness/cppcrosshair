@@ -1,134 +1,327 @@
 #pragma once
-#include <cerrno>
-#include <cstring>
+
+#include "app-paths.hpp"
+
+#include <QByteArray>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QLockFile>
+#include <QSet>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QtGlobal>
+
 #include <functional>
+#include <memory>
 #include <string>
-#include <sys/file.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/un.h>
-#include <poll.h>
-#include <fcntl.h>
-#include <unistd.h>
-#include <cstdlib>
 
 namespace cppcrosshair::ipc {
-enum class Service { Overlay, Editor };
-inline const char* serviceName(Service service) { return service == Service::Overlay ? "overlay" : "editor"; }
-inline std::string runtimeDirectory() {
-    const char* runtime = std::getenv("XDG_RUNTIME_DIR");
-    if (runtime && *runtime) return std::string(runtime) + "/cppcrosshair";
-    return "/tmp/cppcrosshair-" + std::to_string(static_cast<unsigned long>(getuid()));
-}
-inline bool ensureRuntimeDirectory() {
-    const std::string path = runtimeDirectory();
-    if (mkdir(path.c_str(), 0700) != 0 && errno != EEXIST) return false;
-    struct stat info {};
-    if (lstat(path.c_str(), &info) != 0 || !S_ISDIR(info.st_mode) || info.st_uid != getuid()) {
-        errno = EPERM; return false;
-    }
-    return (info.st_mode & 0077) == 0 || chmod(path.c_str(), 0700) == 0;
-}
-inline std::string socketPath(Service service) { return runtimeDirectory() + "/" + serviceName(service) + ".sock"; }
-inline std::string lockPath(Service service) { return runtimeDirectory() + "/" + serviceName(service) + ".lock"; }
 
-class InstanceLock {
+enum class Service { Overlay, Editor };
+
+inline const char* serviceName(Service service) {
+    return service == Service::Overlay ? "overlay" : "editor";
+}
+
+inline QString runtimeDirectory() {
+#ifdef Q_OS_WIN
+    return {};
+#else
+    QString directory;
+    const QString xdgRuntime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (!xdgRuntime.isEmpty()) {
+        directory = QDir(xdgRuntime).filePath(QStringLiteral("cppcrosshair"));
+    } else {
+        const QString home =
+            QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
+        const QFileInfo homeInfo(home);
+        const QString temporary =
+            QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+        directory = QDir(temporary).filePath(
+            QStringLiteral("cppcrosshair-%1").arg(homeInfo.ownerId()));
+    }
+
+    if (directory.isEmpty() || !QDir().mkpath(directory)) {
+        return {};
+    }
+
+    const QFile::Permissions ownerOnly =
+        QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner;
+    if (!QFile::setPermissions(directory, ownerOnly)) {
+        return {};
+    }
+
+    const QFileInfo directoryInfo(directory);
+    if (!directoryInfo.isDir() || directoryInfo.isSymLink()) {
+        return {};
+    }
+
+    return directory;
+#endif
+}
+
+inline QString serverName(Service service) {
+#ifdef Q_OS_WIN
+    const QByteArray identity =
+        QDir::homePath().toUtf8() + '\n' + qEnvironmentVariable("SESSIONNAME").toUtf8();
+    const QByteArray hash =
+        QCryptographicHash::hash(identity, QCryptographicHash::Sha256)
+            .toHex().left(20);
+    return QStringLiteral("cppcrosshair_%1_%2")
+        .arg(QString::fromLatin1(hash), QString::fromLatin1(serviceName(service)));
+#else
+    const QString directory = runtimeDirectory();
+    if (directory.isEmpty()) {
+        return {};
+    }
+    return QDir(directory).filePath(
+        QString::fromLatin1(serviceName(service)) + QStringLiteral(".sock"));
+#endif
+}
+
+class InstanceLock final {
 public:
     InstanceLock() = default;
     InstanceLock(const InstanceLock&) = delete;
     InstanceLock& operator=(const InstanceLock&) = delete;
-    ~InstanceLock() { if (fd_ >= 0) { flock(fd_, LOCK_UN); close(fd_); } }
+
     bool acquire(Service service) {
-        if (fd_ >= 0 || !ensureRuntimeDirectory()) return false;
-        fd_ = open(lockPath(service).c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
-        if (fd_ < 0) return false;
-        if (flock(fd_, LOCK_EX | LOCK_NB) != 0) { close(fd_); fd_ = -1; return false; }
+        if (lock_) {
+            return false;
+        }
+
+#ifdef Q_OS_WIN
+        const QString directory = AppPaths::stateDirectory();
+        if (!AppPaths::ensureDirectory(directory)) {
+            return false;
+        }
+#else
+        const QString directory = runtimeDirectory();
+        if (directory.isEmpty()) {
+            return false;
+        }
+#endif
+
+        const QString path = QDir(directory).filePath(
+            QString::fromLatin1(serviceName(service)) + QStringLiteral(".lock"));
+        lock_ = std::make_unique<QLockFile>(path);
+        lock_->setStaleLockTime(0);
+        if (!lock_->tryLock(0)) {
+            lock_.reset();
+            return false;
+        }
         return true;
     }
+
 private:
-    int fd_ = -1;
+    std::unique_ptr<QLockFile> lock_;
 };
 
-inline int createServer(Service service) {
-    if (!ensureRuntimeDirectory()) return -1;
-    const std::string path = socketPath(service);
-    sockaddr_un address {};
-    if (path.size() >= sizeof(address.sun_path)) { errno = ENAMETOOLONG; return -1; }
-    const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0) return -1;
-    address.sun_family = AF_UNIX;
-    std::strncpy(address.sun_path, path.c_str(), sizeof(address.sun_path) - 1);
-    unlink(path.c_str());
-    if (bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 ||
-        chmod(path.c_str(), 0600) != 0 || listen(fd, 8) != 0) {
-        close(fd); unlink(path.c_str()); return -1;
+class LocalServer final : public QObject {
+public:
+    using Handler = std::function<std::string(const std::string&)>;
+
+    explicit LocalServer(QObject* parent = nullptr)
+        : QObject(parent) {
+        connect(&server_, &QLocalServer::newConnection,
+                this, [this]() { acceptConnections(); });
     }
-    return fd;
-}
-inline void closeServer(Service service, int fd) {
-    if (fd >= 0) close(fd);
-    unlink(socketPath(service).c_str());
-}
-inline bool writeAll(int fd, const char* data, std::size_t size) {
-    std::size_t sent = 0;
-    while (sent < size) {
-        const ssize_t count = send(fd, data + sent, size - sent, MSG_NOSIGNAL);
-        if (count < 0) { if (errno == EINTR) continue; return false; }
-        if (count == 0) return false;
-        sent += static_cast<std::size_t>(count);
+
+    LocalServer(const LocalServer&) = delete;
+    LocalServer& operator=(const LocalServer&) = delete;
+
+    ~LocalServer() override {
+        close();
     }
-    return true;
-}
-inline bool request(Service service, const std::string& command, std::string& response, int timeoutMs = 1200) {
+
+    bool listen(Service service, Handler handler) {
+        close();
+        handler_ = std::move(handler);
+        name_ = serverName(service);
+        if (name_.isEmpty()) {
+            error_ = QStringLiteral("Could not determine a local IPC endpoint");
+            return false;
+        }
+
+        server_.setSocketOptions(QLocalServer::UserAccessOption);
+        if (server_.listen(name_)) {
+            return true;
+        }
+
+        // Do not unlink a live server. Probe first, and remove only a stale endpoint.
+        QLocalSocket probe;
+        probe.connectToServer(name_);
+        if (probe.waitForConnected(100)) {
+            error_ = QStringLiteral("Another component is already listening");
+            probe.disconnectFromServer();
+            return false;
+        }
+
+        QLocalServer::removeServer(name_);
+        if (!server_.listen(name_)) {
+            error_ = server_.errorString();
+            return false;
+        }
+        return true;
+    }
+
+    QString errorString() const {
+        return error_;
+    }
+
+    void close() {
+        for (QLocalSocket* socket : sockets_) {
+            if (socket) {
+                socket->abort();
+            }
+        }
+        sockets_.clear();
+        requestBuffers_.clear();
+        server_.close();
+        if (!name_.isEmpty()) {
+            QLocalServer::removeServer(name_);
+            name_.clear();
+        }
+        handler_ = {};
+    }
+
+private:
+    void acceptConnections() {
+        while (server_.hasPendingConnections()) {
+            QLocalSocket* socket = server_.nextPendingConnection();
+            if (!socket) {
+                continue;
+            }
+
+            sockets_.insert(socket);
+            requestBuffers_.insert(socket, {});
+            connect(socket, &QLocalSocket::readyRead,
+                    this, [this, socket]() { readRequest(socket); });
+            connect(socket, &QLocalSocket::disconnected,
+                    this, [this, socket]() {
+                        sockets_.remove(socket);
+                        requestBuffers_.remove(socket);
+                        socket->deleteLater();
+                    });
+
+            // A client that connects but never sends a complete request must not
+            // keep a server-side socket alive indefinitely.
+            QTimer::singleShot(3000, socket, [this, socket]() {
+                if (requestBuffers_.contains(socket)) {
+                    requestBuffers_.remove(socket);
+                    sockets_.remove(socket);
+                    socket->abort();
+                }
+            });
+
+            if (socket->bytesAvailable() > 0) {
+                readRequest(socket);
+            }
+        }
+    }
+
+    void sendResponse(QLocalSocket* socket, const QByteArray& response) {
+        requestBuffers_.remove(socket);
+        QByteArray payload = response;
+        payload.append('\n');
+        socket->write(payload);
+        socket->flush();
+        socket->disconnectFromServer();
+    }
+
+    void readRequest(QLocalSocket* socket) {
+        auto it = requestBuffers_.find(socket);
+        if (it == requestBuffers_.end()) {
+            return;
+        }
+
+        it.value().append(socket->readAll());
+        const qsizetype newline = it.value().indexOf('\n');
+        if (newline < 0) {
+            if (it.value().size() > 256) {
+                sendResponse(socket, QByteArrayLiteral("ERR request too long"));
+            }
+            return;
+        }
+        if (newline > 256) {
+            sendResponse(socket, QByteArrayLiteral("ERR request too long"));
+            return;
+        }
+
+        QByteArray request = it.value().left(newline);
+        if (request.endsWith('\r')) {
+            request.chop(1);
+        }
+
+        if (request.isEmpty()) {
+            sendResponse(socket, QByteArrayLiteral("ERR empty command"));
+            return;
+        }
+
+        std::string response;
+        try {
+            response = handler_
+                ? handler_(std::string(request.constData(),
+                                        static_cast<std::size_t>(request.size())))
+                : "ERR server unavailable";
+        } catch (...) {
+            response = "ERR request handler failed";
+        }
+
+        sendResponse(socket, QByteArray(response.data(),
+                                        static_cast<qsizetype>(response.size())));
+    }
+
+    QLocalServer server_;
+    QString name_;
+    QString error_;
+    Handler handler_;
+    QSet<QLocalSocket*> sockets_;
+    QHash<QLocalSocket*, QByteArray> requestBuffers_;
+};
+
+inline bool request(Service service, const std::string& command,
+                    std::string& response, int timeoutMs = 1200) {
     response.clear();
-    const std::string path = socketPath(service);
-    sockaddr_un address {};
-    if (path.size() >= sizeof(address.sun_path)) return false;
-    const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0) return false;
-    timeval timeout {};
-    timeout.tv_sec = timeoutMs / 1000;
-    timeout.tv_usec = (timeoutMs % 1000) * 1000;
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-    address.sun_family = AF_UNIX;
-    std::strncpy(address.sun_path, path.c_str(), sizeof(address.sun_path) - 1);
-    if (connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) { close(fd); return false; }
-    const std::string message = command + "\n";
-    if (!writeAll(fd, message.data(), message.size())) { close(fd); return false; }
-    char buffer[256];
-    while (response.size() < 4096) {
-        const ssize_t count = recv(fd, buffer, sizeof(buffer), 0);
-        if (count < 0) { if (errno == EINTR) continue; break; }
-        if (count == 0) break;
-        response.append(buffer, static_cast<std::size_t>(count));
-        const auto newline = response.find('\n');
-        if (newline != std::string::npos) { response.erase(newline); break; }
+    const QString name = serverName(service);
+    if (name.isEmpty()) {
+        return false;
     }
-    close(fd);
+
+    QLocalSocket socket;
+    socket.connectToServer(name, QIODevice::ReadWrite);
+    if (!socket.waitForConnected(timeoutMs)) {
+        return false;
+    }
+
+    QByteArray message(command.data(), static_cast<qsizetype>(command.size()));
+    message.append('\n');
+    if (socket.write(message) != message.size() ||
+        !socket.waitForBytesWritten(timeoutMs)) {
+        return false;
+    }
+
+    QByteArray received;
+    while (!received.contains('\n')) {
+        if (!socket.waitForReadyRead(timeoutMs)) {
+            return false;
+        }
+        received.append(socket.readAll());
+        if (received.size() > 4096) {
+            return false;
+        }
+    }
+
+    const qsizetype newline = received.indexOf('\n');
+    response.assign(received.constData(), static_cast<std::size_t>(newline));
+    if (!response.empty() && response.back() == '\r') {
+        response.pop_back();
+    }
     return !response.empty();
 }
-inline bool serveOne(int serverFd, int timeoutMs,
-                     const std::function<std::string(const std::string&)>& handler) {
-    pollfd descriptor {};
-    descriptor.fd = serverFd; descriptor.events = POLLIN;
-    const int ready = poll(&descriptor, 1, timeoutMs);
-    if (ready <= 0 || !(descriptor.revents & POLLIN)) return false;
-    const int client = accept4(serverFd, nullptr, nullptr, SOCK_CLOEXEC);
-    if (client < 0) return false;
-    timeval timeout {}; timeout.tv_sec = 2;
-    setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-    setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-    std::string command;
-    char character = '\0';
-    while (command.size() < 256) {
-        const ssize_t count = recv(client, &character, 1, 0);
-        if (count <= 0 || character == '\n') break;
-        if (character != '\r') command.push_back(character);
-    }
-    const std::string response = (command.empty() ? "ERR empty command" : handler(command)) + "\n";
-    writeAll(client, response.data(), response.size());
-    close(client);
-    return true;
-}
+
 } // namespace cppcrosshair::ipc

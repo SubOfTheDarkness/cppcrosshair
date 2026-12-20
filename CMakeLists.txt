@@ -40,7 +40,7 @@ else()
         "CppCrosshair Wayland backend is disabled. '--backend wayland' will be unavailable.")
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network LinguistTools)
 find_package(Threads REQUIRED)
 
 if(CPPCROSSHAIR_ENABLE_X11)
@@ -66,12 +66,12 @@ target_compile_definitions(cppcrosshair PRIVATE
     CPP_CROSSHAIR_HAS_WAYLAND=${CPP_CROSSHAIR_HAS_WAYLAND}
 )
 target_compile_options(cppcrosshair PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(cppcrosshair PRIVATE Qt6::Core)
+target_link_libraries(cppcrosshair PRIVATE Qt6::Core Qt6::Network)
 
 set(OVERLAY_SOURCES
     src/overlay/overlay-main.cpp
 )
-set(OVERLAY_LIBRARIES Qt6::Core)
+set(OVERLAY_LIBRARIES Qt6::Core Qt6::Network)
 
 if(CPPCROSSHAIR_ENABLE_X11)
     list(APPEND OVERLAY_SOURCES src/overlay/x11-backend.cpp)
@@ -146,7 +146,7 @@ target_include_directories(cppcrosshair-editor PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common"
 )
 target_link_libraries(cppcrosshair-editor PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets Threads::Threads
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Threads::Threads
 )
 target_compile_definitions(cppcrosshair-editor PRIVATE
     CPP_CROSSHAIR_VERSION="${PROJECT_VERSION}"

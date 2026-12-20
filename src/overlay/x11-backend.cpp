@@ -4,6 +4,7 @@
 #include "i18n.hpp"
 
 #include <QCoreApplication>
+#include <QEventLoop>
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -309,57 +310,54 @@ int runX11Overlay() {
 
     releaseXpm(display, colorPixmap, maskPixmap);
 
-    const int server = cppcrosshair::ipc::createServer(Service::Overlay);
-    if (server < 0) {
-        std::cerr << cppcrosshair::i18n::text("x11.create_socket") << "\n";
+    bool visible = true;
+    cppcrosshair::ipc::LocalServer server;
+    if (!server.listen(Service::Overlay, [&](const std::string& command) -> std::string {
+            if (command == "STATUS" || command == "PING") {
+                return std::string("OK running backend=x11 ") +
+                       (visible ? "visible" : "hidden");
+            }
+            if (command == "SHOW" || command == "HIDE" || command == "TOGGLE") {
+                if (command == "SHOW") visible = true;
+                else if (command == "HIDE") visible = false;
+                else visible = !visible;
+
+                if (visible) XMapWindow(display, window);
+                else XUnmapWindow(display, window);
+                XFlush(display);
+                return std::string("OK ") + (visible ? "visible" : "hidden");
+            }
+            if (command == "RELOAD_LANGUAGE") {
+                if (auto* application = QCoreApplication::instance()) {
+                    cppcrosshair::i18n::installTranslations(
+                        *application, cppcrosshair::loadConfig().language);
+                    return "OK language reloaded";
+                }
+                return "ERR translation app unavailable";
+            }
+            if (command == "STOP") {
+                cppcrosshairOverlayRunning = 0;
+                return "OK stopping";
+            }
+            return "ERR unknown command";
+        })) {
+        std::cerr << cppcrosshair::i18n::text("x11.create_socket") << ": "
+                  << server.errorString().toStdString() << "\n";
         XDestroyWindow(display, window);
         XFreeColormap(display, attributes.colormap);
         XCloseDisplay(display);
         return 1;
     }
 
-    bool visible = true;
     while (cppcrosshairOverlayRunning) {
         while (XPending(display) > 0) {
             XEvent event {};
             XNextEvent(display, &event);
         }
 
-        cppcrosshair::ipc::serveOne(
-            server, 0, [&](const std::string& command) -> std::string {
-                if (command == "STATUS" || command == "PING") {
-                    return std::string("OK running backend=x11 ") +
-                           (visible ? "visible" : "hidden");
-                }
-                if (command == "SHOW" || command == "HIDE" || command == "TOGGLE") {
-                    if (command == "SHOW") visible = true;
-                    else if (command == "HIDE") visible = false;
-                    else visible = !visible;
-
-                    if (visible) XMapWindow(display, window);
-                    else XUnmapWindow(display, window);
-                    XFlush(display);
-                    return std::string("OK ") + (visible ? "visible" : "hidden");
-                }
-                if (command == "RELOAD_LANGUAGE") {
-                    if (auto* application = QCoreApplication::instance()) {
-                        cppcrosshair::i18n::installTranslations(
-                            *application, cppcrosshair::loadConfig().language);
-                        return "OK language reloaded";
-                    }
-                    return "ERR translation app unavailable";
-                }
-                if (command == "STOP") {
-                    cppcrosshairOverlayRunning = 0;
-                    return "OK stopping";
-                }
-                return "ERR unknown command";
-            });
-
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
         usleep(10000);
     }
-
-    cppcrosshair::ipc::closeServer(Service::Overlay, server);
     XDestroyWindow(display, window);
     XFreeColormap(display, attributes.colormap);
     XCloseDisplay(display);
