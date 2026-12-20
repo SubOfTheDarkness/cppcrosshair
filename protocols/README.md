@@ -7,3 +7,9 @@ definitions are linked because the layer-shell protocol references
 `xdg_popup`, although CppCrosshair does not create popups.
 
 The source XML files retain their upstream copyright and permission notices.
+
+The vendored layer-shell XML uses `surface_namespace` for the final
+`get_layer_surface` argument instead of the upstream parameter name
+`namespace`. This is a source-level rename only: it avoids generating an
+invalid C++ parameter declaration and does not change the Wayland wire
+protocol or the argument's meaning.
