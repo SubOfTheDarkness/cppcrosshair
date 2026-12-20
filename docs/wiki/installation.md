@@ -11,9 +11,9 @@ At least one overlay backend must be enabled:
 | Backend | Build dependencies |
 | --- | --- |
 | X11 / XWayland | X11, Xext, Xpm and Xrender development libraries |
-| Wayland | Wayland client development library and {tick}wayland-scanner{tick} |
+| Wayland | Wayland client development library and `wayland-scanner` |
 
-CMake 3.18 or newer is required. The repository includes the protocol XML definitions used by the Wayland backend; a separate {tick}wayland-protocols{tick} package is not needed.
+CMake 3.18 or newer is required. The repository includes the protocol XML definitions used by the Wayland backend; a separate `wayland-protocols` package is not needed.
 
 ## Arch Linux dependencies
 
@@ -34,7 +34,7 @@ cmake --build build --parallel
 sudo cmake --install build
 ```
 
-The default configuration enables both X11 and Wayland and installs under {tick}/usr/local{tick} unless {tick}CMAKE_INSTALL_PREFIX{tick} is specified.
+The default configuration enables both X11 and Wayland and installs under `/usr/local` unless `CMAKE_INSTALL_PREFIX` is specified.
 
 ## Build one backend only
 
@@ -62,13 +62,13 @@ At least one option must remain enabled. CMake does not search for or link the d
 
 ## Build an Arch package with PKGBUILD
 
-The repository includes a {tick}PKGBUILD{tick}. From a clean checkout of the desired branch or tag:
+The repository includes a `PKGBUILD`. From a clean checkout of the desired branch or tag:
 
 ```sh
 makepkg -si
 ```
 
-{tick}-s{tick} installs missing dependencies through pacman and {tick}-i{tick} installs the resulting package. Do not use makepkg's clean-source option for this repository: its source directory is also named {tick}src{tick}.
+`-s` installs missing dependencies through pacman and `-i` installs the resulting package. Do not use makepkg's clean-source option for this repository: its source directory is also named `src`.
 
 ## Choose a backend at runtime
 
