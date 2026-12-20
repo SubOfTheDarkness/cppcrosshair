@@ -7,6 +7,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileDevice>
+#include <QHash>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QLockFile>
@@ -32,31 +34,35 @@ inline QString runtimeDirectory() {
     return {};
 #else
     QString directory;
+    uint expectedOwner = 0;
     const QString xdgRuntime = qEnvironmentVariable("XDG_RUNTIME_DIR");
     if (!xdgRuntime.isEmpty()) {
+        expectedOwner = QFileInfo(xdgRuntime).ownerId();
         directory = QDir(xdgRuntime).filePath(QStringLiteral("cppcrosshair"));
     } else {
         const QString home =
             QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
         const QFileInfo homeInfo(home);
+        expectedOwner = homeInfo.ownerId();
         const QString temporary =
             QStandardPaths::writableLocation(QStandardPaths::TempLocation);
         directory = QDir(temporary).filePath(
-            QStringLiteral("cppcrosshair-%1").arg(homeInfo.ownerId()));
+            QStringLiteral("cppcrosshair-%1").arg(expectedOwner));
     }
 
     if (directory.isEmpty() || !QDir().mkpath(directory)) {
         return {};
     }
 
-    const QFile::Permissions ownerOnly =
-        QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner;
+    const QFileDevice::Permissions ownerOnly =
+        QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner;
     if (!QFile::setPermissions(directory, ownerOnly)) {
         return {};
     }
 
     const QFileInfo directoryInfo(directory);
-    if (!directoryInfo.isDir() || directoryInfo.isSymLink()) {
+    if (!directoryInfo.isDir() || directoryInfo.isSymLink() ||
+        directoryInfo.ownerId() != expectedOwner) {
         return {};
     }
 
@@ -181,11 +187,12 @@ public:
         }
         sockets_.clear();
         requestBuffers_.clear();
+        const bool ownedEndpoint = server_.isListening();
         server_.close();
-        if (!name_.isEmpty()) {
+        if (ownedEndpoint && !name_.isEmpty()) {
             QLocalServer::removeServer(name_);
-            name_.clear();
         }
+        name_.clear();
         handler_ = {};
     }
 

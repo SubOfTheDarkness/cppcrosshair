@@ -8,6 +8,7 @@
 #endif
 
 #include <QApplication>
+#include <QTimer>
 
 #include <iostream>
 
@@ -51,7 +52,7 @@ int main(int argc, char* argv[]) {
             }
 
             if (command == "STOP") {
-                app.quit();
+                QTimer::singleShot(10, &app, [&app]() { app.quit(); });
                 return "OK stopping";
             }
 
