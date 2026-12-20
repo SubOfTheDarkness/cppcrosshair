@@ -175,6 +175,12 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("cli.log.help_unexpected");
     //% "Log follow mode was specified more than once."
     (void)qtTrId("cli.log.follow_duplicate");
+    //% "Run '%1' for usage."
+    (void)qtTrId("cli.help.usage");
+    //% "Run '%1' to see available commands."
+    (void)qtTrId("cli.help.commands");
+    //% "Run '%1' for log usage."
+    (void)qtTrId("cli.help.log_usage");
     //% "Unknown log option: '%1'."
     (void)qtTrId("cli.log.unknown_option");
     //% "%1 stopped."
