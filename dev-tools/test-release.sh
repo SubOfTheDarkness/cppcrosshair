@@ -32,7 +32,7 @@ rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}\n' "$RPM_FILE"
 test "$(rpm -qp --qf '%{NAME}' "$RPM_FILE")" = "cppcrosshair"
 test "$(rpm -qp --qf '%{VERSION}' "$RPM_FILE")" = "$VERSION"
 test "$(rpm -qp --qf '%{RELEASE}' "$RPM_FILE")" = "$PACKAGE_RELEASE"
-RPM_CONFLICTS="$(rpm -qp --qf '%{CONFLICTS}' "$RPM_FILE")"
+RPM_CONFLICTS="$(rpm -qp --qf '[%{CONFLICTS}\n]' "$RPM_FILE")"
 grep -Fq "cppcrosshair-toolkit" <<< "$RPM_CONFLICTS"
 grep -Fq "cppcrosshair-toolkit-git" <<< "$RPM_CONFLICTS"
 
