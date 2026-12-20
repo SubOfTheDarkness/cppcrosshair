@@ -54,7 +54,7 @@ if [[ "$(tr -d '[:space:]' < "$VERSION_FILE")" != "$VERSION" ]]; then
 fi
 
 PACKAGE_RELEASE="${CPPCROSSHAIR_PACKAGE_RELEASE:-1}"
-if [[ ! "$PACKAGE_RELEASE" =~ ^[0-9]+$ ]]; then
+if [[ ! "$PACKAGE_RELEASE" =~ ^[0-9]+$ ]] || (( PACKAGE_RELEASE < 1 )); then
     echo "Error: CPPCROSSHAIR_PACKAGE_RELEASE must be a positive integer." >&2
     exit 1
 fi
