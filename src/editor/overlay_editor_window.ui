@@ -443,24 +443,15 @@ QTextEdit#ctrl_log_text {
             <property name="text">
              <string id="editor.language.system">System default</string>
             </property>
-            <property name="userData">
-             <string>system</string>
-            </property>
            </item>
            <item>
             <property name="text">
              <string id="editor.language.en">English</string>
             </property>
-            <property name="userData">
-             <string>en</string>
-            </property>
            </item>
            <item>
             <property name="text">
              <string id="editor.language.ru">Русский</string>
-            </property>
-            <property name="userData">
-             <string>ru</string>
             </property>
            </item>
           </widget>
