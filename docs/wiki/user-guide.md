@@ -77,6 +77,26 @@ otherwise it switches its visibility. The switch command starts a stopped
 component or stops a running one. For the overlay, it stops the process rather
 than merely hiding the overlay.
 
+## Language
+
+Show the current language setting or change it:
+
+```sh
+cppcrosshair language
+cppcrosshair language ru
+cppcrosshair language en
+cppcrosshair language system
+```
+
+The editor also has a language selector in its Settings tab. The choice is
+saved in `config.ini` as `language = system|en|ru`. The `system` option uses
+Russian on Russian system locales and English otherwise. Changes are sent to
+already running editor and overlay processes.
+
+Qt Linguist ID-based catalogs are stored in `translations/`. The command
+reference is installed as `man cppcrosshair`; the Russian translation is
+installed in the Russian man-page locale.
+
 ## Choosing the rendering backend
 
 The default is \`auto\`: prefer native Wayland (\`wlr-layer-shell\`) in a Wayland
