@@ -24,6 +24,9 @@ jobs:
             libx11-dev libxext-dev libxpm-dev \
             libwayland-dev libwayland-bin
 
+      - name: Validate helper scripts
+        run: bash -n dev-tools/*.sh
+
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 
