@@ -22,7 +22,7 @@ inline std::string text(const char* id) {
 inline std::string formatSingle(const char* id, const char* fallback,
                                 const std::string& argument) {
     std::string result = text(id);
-    if (result == id) {
+    if (result.empty() || result == id) {
         result = fallback;
     }
     const std::string marker = "%1";
