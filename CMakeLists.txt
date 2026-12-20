@@ -173,19 +173,25 @@ qt_add_translations(cppcrosshair
     QM_FILES_OUTPUT_VARIABLE CPPCROSSHAIR_QM_FILES
     LRELEASE_OPTIONS "-idbased"
 )
+
+# Give each generated catalogue an explicit runtime resource name. This keeps
+# the :/cppcrosshair/i18n lookup stable across Qt/CMake versions.
+foreach(qm_file IN LISTS CPPCROSSHAIR_QM_FILES)
+    get_filename_component(qm_name "${qm_file}" NAME)
+    set_source_files_properties("${qm_file}" PROPERTIES
+        QT_RESOURCE_ALIAS "${qm_name}")
+endforeach()
+
 qt_add_resources(cppcrosshair "cli_translations"
     PREFIX "/cppcrosshair/i18n"
-    BASE "${CMAKE_CURRENT_BINARY_DIR}/translations"
     FILES ${CPPCROSSHAIR_QM_FILES}
 )
 qt_add_resources(cppcrosshair-overlay "overlay_translations"
     PREFIX "/cppcrosshair/i18n"
-    BASE "${CMAKE_CURRENT_BINARY_DIR}/translations"
     FILES ${CPPCROSSHAIR_QM_FILES}
 )
 qt_add_resources(cppcrosshair-editor "editor_translations"
     PREFIX "/cppcrosshair/i18n"
-    BASE "${CMAKE_CURRENT_BINARY_DIR}/translations"
     FILES ${CPPCROSSHAIR_QM_FILES}
 )
 add_dependencies(cppcrosshair release_translations)
