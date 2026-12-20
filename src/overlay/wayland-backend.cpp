@@ -1,9 +1,11 @@
 #include "overlay-backend.hpp"
 #include "config.hpp"
 #include "ipc.hpp"
+#include "i18n.hpp"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 #include <QImage>
+#include <QCoreApplication>
 #include <QPainter>
 #include <QString>
 
@@ -79,7 +81,7 @@ bool attachBuffer(OutputSurface& state) {
     const int bufferHeight = state.logicalHeight * state.scale;
     if (bufferWidth <= 0 || bufferHeight <= 0 ||
         bufferWidth > 16384 || bufferHeight > 16384) {
-        std::cerr << "Wayland output has an unsupported size.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.unsupported_output") << "\n";
         return false;
     }
 
@@ -88,15 +90,15 @@ bool attachBuffer(OutputSurface& state) {
     const int fd = memfd_create("cppcrosshair-overlay", MFD_CLOEXEC);
     if (fd < 0 || ftruncate(fd, static_cast<off_t>(bytes)) != 0) {
         if (fd >= 0) close(fd);
-        std::cerr << "Cannot allocate Wayland shared-memory buffer: "
-                  << std::strerror(errno) << "\n";
+        std::cerr << cppcrosshair::i18n::format(
+            "wayland.allocate_buffer", std::string(std::strerror(errno))) << "\n";
         return false;
     }
 
     void* mapping = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (mapping == MAP_FAILED) {
         close(fd);
-        std::cerr << "Cannot map Wayland shared-memory buffer.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.map_buffer") << "\n";
         return false;
     }
 
@@ -116,7 +118,7 @@ bool attachBuffer(OutputSurface& state) {
     close(fd);
     if (!pool) {
         munmap(mapping, bytes);
-        std::cerr << "Cannot create Wayland shared-memory pool.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.create_pool") << "\n";
         return false;
     }
 
@@ -125,7 +127,7 @@ bool attachBuffer(OutputSurface& state) {
     wl_shm_pool_destroy(pool);
     if (!buffer) {
         munmap(mapping, bytes);
-        std::cerr << "Cannot create Wayland buffer.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.create_buffer") << "\n";
         return false;
     }
 
@@ -148,7 +150,7 @@ void layerConfigured(void* data, zwlr_layer_surface_v1* layer,
     state->configured = true;
     state->rendered = attachBuffer(*state);
     if (!state->rendered) {
-        std::cerr << "Failed to render a Wayland output surface.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.render_surface") << "\n";
     }
 }
 
@@ -243,7 +245,7 @@ int runWaylandOverlay() {
 
     wl_display* display = wl_display_connect(nullptr);
     if (!display) {
-        std::cerr << "Cannot connect to the Wayland display.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.connect_display") << "\n";
         return 2;
     }
 
@@ -252,7 +254,7 @@ int runWaylandOverlay() {
     wl_registry_add_listener(waylandRegistry, &registryListener, &registry);
 
     if (wl_display_roundtrip(display) < 0) {
-        std::cerr << "Cannot read the Wayland registry.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.read_registry") << "\n";
         wl_display_disconnect(display);
         return 1;
     }
@@ -263,7 +265,7 @@ int runWaylandOverlay() {
         return 2;
     }
     if (!registry.compositor || !registry.shm) {
-        std::cerr << "The Wayland compositor is missing required protocols.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.required_protocols") << "\n";
         if (registry.layerShell) zwlr_layer_shell_v1_destroy(registry.layerShell);
         if (registry.shm) wl_shm_destroy(registry.shm);
         if (registry.compositor) wl_compositor_destroy(registry.compositor);
@@ -278,7 +280,7 @@ int runWaylandOverlay() {
     // are sent only after that roundtrip's sync request has completed.
     // Wait for those events before reading OutputInfo dimensions below.
     if (wl_display_roundtrip(display) < 0) {
-        std::cerr << "Cannot read Wayland output information.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.read_output") << "\n";
         for (auto& output : registry.outputs) wl_output_destroy(output->output);
         zwlr_layer_shell_v1_destroy(registry.layerShell);
         wl_shm_destroy(registry.shm);
@@ -291,7 +293,7 @@ int runWaylandOverlay() {
     const cppcrosshair::Config config = cppcrosshair::loadConfig();
     const QImage image(QString::fromStdString(config.xpmPath));
     if (image.isNull()) {
-        std::cerr << "Qt could not load the crosshair image: " << config.xpmPath << "\n";
+        std::cerr << cppcrosshair::i18n::format("wayland.load_image", config.xpmPath) << "\n";
         for (auto& output : registry.outputs) wl_output_destroy(output->output);
         zwlr_layer_shell_v1_destroy(registry.layerShell);
         wl_shm_destroy(registry.shm);
@@ -336,7 +338,7 @@ int runWaylandOverlay() {
         state.offsetY = config.offsetY;
 
         if (!state.surface) {
-            std::cerr << "Cannot create a Wayland surface.\n";
+            std::cerr << cppcrosshair::i18n::text("wayland.create_surface") << "\n";
             continue;
         }
 
@@ -371,7 +373,7 @@ int runWaylandOverlay() {
     }
 
     if (surfaces.empty() || wl_display_roundtrip(display) < 0) {
-        std::cerr << "No usable Wayland outputs or layer surfaces were created.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.no_outputs") << "\n";
         for (auto& surface : surfaces) destroyOutputSurface(surface);
         for (auto& output : registry.outputs) wl_output_destroy(output->output);
         zwlr_layer_shell_v1_destroy(registry.layerShell);
@@ -384,7 +386,7 @@ int runWaylandOverlay() {
 
     for (const auto& surface : surfaces) {
         if (!surface.configured || !surface.rendered) {
-            std::cerr << "The compositor did not configure a layer surface.\n";
+            std::cerr << cppcrosshair::i18n::text("wayland.configure_surface") << "\n";
             for (auto& item : surfaces) destroyOutputSurface(item);
             for (auto& output : registry.outputs) wl_output_destroy(output->output);
             zwlr_layer_shell_v1_destroy(registry.layerShell);
@@ -398,7 +400,7 @@ int runWaylandOverlay() {
 
     const int server = cppcrosshair::ipc::createServer(Service::Overlay);
     if (server < 0) {
-        std::cerr << "Cannot create the overlay control socket.\n";
+        std::cerr << cppcrosshair::i18n::text("wayland.create_socket") << "\n";
         for (auto& surface : surfaces) destroyOutputSurface(surface);
         for (auto& output : registry.outputs) wl_output_destroy(output->output);
         zwlr_layer_shell_v1_destroy(registry.layerShell);
@@ -452,6 +454,15 @@ int runWaylandOverlay() {
                         wl_display_flush(display);
                         if (!success) return "ERR failed to update Wayland surfaces";
                         return std::string("OK ") + (visible ? "visible" : "hidden");
+                    }
+
+                    if (command == "RELOAD_LANGUAGE") {
+                        if (auto* application = QCoreApplication::instance()) {
+                            cppcrosshair::i18n::installTranslations(
+                                *application, cppcrosshair::loadConfig().language);
+                            return "OK language reloaded";
+                        }
+                        return "ERR translation app unavailable";
                     }
 
                     if (command == "STOP") {
