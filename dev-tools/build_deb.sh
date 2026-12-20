@@ -1,33 +1,32 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
-if ! docker image inspect cppcrosshair-builder &> /dev/null; then
-    echo "Создание локального сборочного образа для CppCrosshair через BuildKit..."
-    
-    cat << 'EOF' > Dockerfile.tmp
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+IMAGE="cppcrosshair-builder:2.0"
+
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "Building Ubuntu 24.04 build image..."
+    DOCKER_BUILDKIT=1 docker build --progress=plain -t "$IMAGE" -f - "$ROOT_DIR" <<'EOF'
 FROM ubuntu:24.04
-RUN apt-get update -y && \
-    apt-get install -y cmake make g++ qt6-base-dev libx11-dev libxext-dev libxpm-dev \\\n        libwayland-dev libwayland-bin pkg-config && \\
-    rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install --no-install-recommends -y \
+    build-essential cmake pkg-config qt6-base-dev \
+    libx11-dev libxext-dev libxpm-dev \
+    libwayland-dev libwayland-bin \
+    && rm -rf /var/lib/apt/lists/*
 EOF
-
-    DOCKER_BUILDKIT=1 docker build --progress=plain -t cppcrosshair-builder -f Dockerfile.tmp .
-    rm -f Dockerfile.tmp
-    echo "Образ для сборки успешно создан и сохранен"
 fi
 
-echo "Запуск компиляции проекта CppCrosshair..."
-
+echo "Building CppCrosshair and its Debian package..."
 docker run --rm \
-    -v "$(pwd)":/workspace \
-    cppcrosshair-builder /bin/bash -c "
-        cd /workspace && \
-        cmake -S . -B build-deb -DCMAKE_BUILD_TYPE=Release && \
-        cd build-deb && \
-        make package
-    "
+    -v "$ROOT_DIR:/workspace" \
+    -w /workspace \
+    "$IMAGE" /bin/bash -euc '
+        cmake -S . -B build-deb \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr
+        cmake --build build-deb --parallel 2
+        cmake --build build-deb --target package
+    '
 
-echo "======================================================="
-echo "Сборка CppCrosshair успешно завершена"
-echo "$(ls build-deb/*.deb 2>/dev/null || echo 'Пакет не найден')"
-echo "======================================================="
+echo "Build finished:"
+find "$ROOT_DIR/build-deb" -maxdepth 1 -type f -name '*.deb' -print
