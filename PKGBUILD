@@ -1,7 +1,7 @@
 # Maintainer: SubOfTheDarkness <204970490+SubOfTheDarkness@users.noreply.github.com>
 pkgname=cppcrosshair
 pkgver=2.0.0
-pkgrel=4
+pkgrel=5
 pkgdesc="Pixel-art crosshair editor and overlay manager"
 arch=('x86_64')
 url="https://github.com/SubOfTheDarkness/cppcrosshair-qt"
