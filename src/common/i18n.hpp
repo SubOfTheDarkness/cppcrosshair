@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QCoreApplication>
+#include <QDebug>
+#include <QFile>
 #include <QLocale>
 #include <QTranslator>
 #include <QString>
@@ -56,10 +58,40 @@ inline bool installTranslations(QCoreApplication& application,
     const QString language = effectiveLanguage(requestedLanguage);
     const QString catalog = QStringLiteral(
         ":/cppcrosshair/i18n/cppcrosshair_%1.qm").arg(language);
-    if (!translator.load(catalog)) {
+
+    if (!QFile::exists(catalog)) {
+        qWarning().noquote()
+            << QStringLiteral("Translation resource is missing: %1").arg(catalog);
         return false;
     }
-    return application.installTranslator(&translator);
+
+    if (!translator.load(catalog)) {
+        qWarning().noquote()
+            << QStringLiteral("Could not load translation resource: %1").arg(catalog);
+        return false;
+    }
+
+    // qtTrId() looks up IDs, not source phrases. Check both a CLI ID and a
+    // Designer .ui ID before installing the catalogue, so a wrong/miscompiled
+    // resource cannot silently turn every visible label into its raw ID.
+    const QString cliProbe =
+        translator.translate(nullptr, "cli.component.editor", nullptr);
+    const QString uiProbe =
+        translator.translate(nullptr, "editor.tab.settings", nullptr);
+    if (cliProbe.isEmpty() || cliProbe == QStringLiteral("cli.component.editor") ||
+        uiProbe.isEmpty() || uiProbe == QStringLiteral("editor.tab.settings")) {
+        qWarning().noquote()
+            << QStringLiteral("Translation catalogue has no working ID entries: %1")
+                   .arg(catalog);
+        return false;
+    }
+
+    if (!application.installTranslator(&translator)) {
+        qWarning().noquote()
+            << QStringLiteral("Could not install translation catalogue: %1").arg(catalog);
+        return false;
+    }
+    return true;
 }
 
 } // namespace cppcrosshair::i18n
