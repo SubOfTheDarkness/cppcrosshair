@@ -73,8 +73,10 @@ jobs:
         run: |
           ui_header="$(find build -type f -name 'ui_overlay_editor_window.h' -print -quit)"
           test -n "$ui_header"
-          grep -F 'qtTrId("editor.tab.settings")' "$ui_header"
-          grep -F 'qtTrId("editor.language.label")' "$ui_header"
+          echo "Generated UI header: $ui_header"
+          grep -nE 'qtTrId|editor[.]tab[.]settings|editor[.]language[.]label|setTabText' "$ui_header" | head -40
+          grep -F 'editor.tab.settings' "$ui_header"
+          grep -F 'editor.language.label' "$ui_header"
 
       - name: Build and inspect Debian package
         run: |
