@@ -385,6 +385,14 @@ Without an argument, show the current language setting.</translation>
         <source>Overlay is visible.</source>
         <translation>Overlay is visible.</translation>
     </message>
+    <message id="cli.log.remove_failed">
+        <source>Cannot remove old log %1: %2</source>
+        <translation>Cannot remove old log %1: %2</translation>
+    </message>
+    <message id="cli.log.create_failed">
+        <source>Cannot open log %1: %2</source>
+        <translation>Cannot open log %1: %2</translation>
+    </message>
     <message id="cli.overlay.hidden">
         <source>Overlay is hidden.</source>
         <translation>Overlay is hidden.</translation>
