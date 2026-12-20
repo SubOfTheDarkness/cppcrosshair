@@ -1,4 +1,4 @@
-#include "terminal_about_dialog.h"
+#include "terminal-about-dialog.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QTextEdit>
