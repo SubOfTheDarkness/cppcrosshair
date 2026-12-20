@@ -445,6 +445,18 @@ Without an argument, show the current language setting.</source>
         <source>Unexpected argument next to log help.</source>
         <translation>Неожиданный аргумент рядом со справкой по журналу.</translation>
     </message>
+    <message id="cli.help.usage">
+        <source>Run '%1' for usage.</source>
+        <translation>Для справки выполните '%1'.</translation>
+    </message>
+    <message id="cli.help.commands">
+        <source>Run '%1' to see available commands.</source>
+        <translation>Чтобы увидеть список доступных команд, выполните '%1'.</translation>
+    </message>
+    <message id="cli.help.log_usage">
+        <source>Run '%1' for log usage.</source>
+        <translation>Для справки по журналу выполните '%1'.</translation>
+    </message>
     <message id="cli.log.follow_duplicate">
         <source>Log follow mode was specified more than once.</source>
         <translation>Режим слежения за журналом указан несколько раз.</translation>
