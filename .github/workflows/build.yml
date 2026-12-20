@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build (${matrix.name})
+    name: Build (${{ matrix.name }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -63,8 +63,8 @@ jobs:
           cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCPPCROSSHAIR_ENABLE_X11=${matrix.x11} \
-            -DCPPCROSSHAIR_ENABLE_WAYLAND=${matrix.wayland}
+            -DCPPCROSSHAIR_ENABLE_X11=${{ matrix.x11 }} \
+            -DCPPCROSSHAIR_ENABLE_WAYLAND=${{ matrix.wayland }}
 
       - name: Build all components
         run: cmake --build build --parallel 2
@@ -81,7 +81,7 @@ jobs:
           depends="$(dpkg-deb -f "$deb" Depends)"
           echo "Package dependencies: $depends"
 
-          if [[ "${matrix.x11}" == "ON" ]]; then
+          if [[ "${{ matrix.x11 }}" == "ON" ]]; then
             [[ "$depends" == *"libx11-6"* ]]
             [[ "$depends" == *"libxrender1"* ]]
           else
@@ -89,7 +89,7 @@ jobs:
             [[ "$depends" != *"libxrender1"* ]]
           fi
 
-          if [[ "${matrix.wayland}" == "ON" ]]; then
+          if [[ "${{ matrix.wayland }}" == "ON" ]]; then
             [[ "$depends" == *"libwayland-client0"* ]]
           else
             [[ "$depends" != *"libwayland-client0"* ]]
@@ -106,9 +106,9 @@ jobs:
 
       - name: Test CLI and compiled backend reporting
         env:
-          MATRIX_X11: ${matrix.x11}
-          MATRIX_WAYLAND: ${matrix.wayland}
-          MISSING_BACKEND: ${matrix.missing_backend}
+          MATRIX_X11: ${{ matrix.x11 }}
+          MATRIX_WAYLAND: ${{ matrix.wayland }}
+          MISSING_BACKEND: ${{ matrix.missing_backend }}
         run: |
           manager="$RUNNER_TEMP/cppcrosshair-stage/usr/bin/cppcrosshair"
           overlay="$RUNNER_TEMP/cppcrosshair-stage/usr/libexec/cppcrosshair/cppcrosshair-overlay"
@@ -161,14 +161,14 @@ jobs:
 
       - name: Build DEB, RPM, Arch and AppImage in Debian 12 Docker
         env:
-          CPPCROSSHAIR_SKIP_TAG_CHECK: ${github.event_name == 'workflow_dispatch' && '1' || '0'}
+          CPPCROSSHAIR_SKIP_TAG_CHECK: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
           CPPCROSSHAIR_PACKAGE_RELEASE: "1"
         run: bash dev-tools/build-release.sh
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: cppcrosshair-release-${github.ref_name}
+          name: cppcrosshair-release-${{ github.ref_name }}
           path: dist/release-v*/**
           if-no-files-found: error
           retention-days: 14
