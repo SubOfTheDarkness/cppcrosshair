@@ -141,6 +141,12 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("cli.error.did_not_stop");
     //% "%1: %2"
     (void)qtTrId("cli.status.running");
+    //% "running"
+    (void)qtTrId("cli.status.active");
+    //% "Overlay is visible."
+    (void)qtTrId("cli.overlay.visible");
+    //% "Overlay is hidden."
+    (void)qtTrId("cli.overlay.hidden");
     //% "%1: stopped"
     (void)qtTrId("cli.status.stopped");
     //% "No %1 log file exists at %2."
