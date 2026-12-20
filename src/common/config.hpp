@@ -3,8 +3,12 @@
 #include "app-paths.hpp"
 
 #include <QDir>
+#include <QSaveFile>
 #include <QSettings>
 #include <QString>
+#include <QTextStream>
+#include <QFileDevice>
+#include <QtGlobal>
 
 #include <string>
 
@@ -87,19 +91,35 @@ inline bool saveConfig(const Config& config) {
         return false;
     }
 
-    QSettings settings(filePath, QSettings::IniFormat);
-    settings.setFallbacksEnabled(false);
-    settings.beginGroup(QStringLiteral("General"));
-    settings.setValue(QStringLiteral("language"), fromUtf8(config.language));
-    settings.endGroup();
-    settings.setValue(
-        QStringLiteral("Overlay/xpm_path"),
-        QDir::fromNativeSeparators(fromUtf8(config.xpmPath)));
-    settings.setValue(QStringLiteral("Overlay/offset_x"), config.offsetX);
-    settings.setValue(QStringLiteral("Overlay/offset_y"), config.offsetY);
-    settings.sync();
+    QSaveFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        return false;
+    }
 
-    return settings.status() == QSettings::NoError;
+    QTextStream output(&file);
+    output << "[General]\n";
+    output << "language = " << fromUtf8(config.language) << "\n";
+    output << "\n[Overlay]\n";
+    output << "xpm_path = "
+           << QDir::toNativeSeparators(fromUtf8(config.xpmPath)) << "\n";
+    output << "offset_x = " << config.offsetX << "\n";
+    output << "offset_y = " << config.offsetY << "\n";
+    output.flush();
+
+    if (output.status() != QTextStream::Ok) {
+        file.cancelWriting();
+        return false;
+    }
+
+#ifndef Q_OS_WIN
+    if (!file.setPermissions(
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        file.cancelWriting();
+        return false;
+    }
+#endif
+
+    return file.commit();
 }
 
 } // namespace cppcrosshair

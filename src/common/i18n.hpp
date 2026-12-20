@@ -19,19 +19,6 @@ inline std::string text(const char* id) {
     return qt(id).toUtf8().toStdString();
 }
 
-inline std::string formatSingle(const char* id, const char* fallback,
-                                const std::string& argument) {
-    std::string result = text(id);
-    if (result.empty() || result == id) {
-        result = fallback;
-    }
-    const std::string marker = "%1";
-    const std::size_t position = result.find(marker);
-    if (position != std::string::npos) {
-        result.replace(position, marker.size(), argument);
-    }
-    return result;
-}
 
 inline QString toQString(const QString& value) {
     return value;
@@ -64,13 +51,6 @@ inline QString effectiveLanguage(const std::string& requested) {
         : QStringLiteral("en");
 }
 
-inline std::string backendNotBuiltMessage(const std::string& backend,
-                                          const std::string& requestedLanguage) {
-    if (effectiveLanguage(requestedLanguage) == QStringLiteral("ru")) {
-        return "Бэкенд " + backend + " не включён в эту сборку.";
-    }
-    return "The " + backend + " backend was not built into this package.";
-}
 
 inline bool installTranslations(QCoreApplication& application,
                                 const std::string& requestedLanguage) {
