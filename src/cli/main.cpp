@@ -23,9 +23,27 @@
 #define CPP_CROSSHAIR_LIBEXECDIR_REL "libexec/cppcrosshair"
 #endif
 
+#ifndef CPP_CROSSHAIR_HAS_X11
+#define CPP_CROSSHAIR_HAS_X11 0
+#endif
+
+#ifndef CPP_CROSSHAIR_HAS_WAYLAND
+#define CPP_CROSSHAIR_HAS_WAYLAND 0
+#endif
+
 namespace {
 
 using cppcrosshair::ipc::Service;
+
+bool backendBuilt(const std::string& backend) {
+    if (backend == "x11") {
+        return CPP_CROSSHAIR_HAS_X11 != 0;
+    }
+    if (backend == "wayland") {
+        return CPP_CROSSHAIR_HAS_WAYLAND != 0;
+    }
+    return backend == "auto";
+}
 
 void printHelp() {
     std::cout
@@ -36,7 +54,15 @@ void printHelp() {
         << "  cppcrosshair help\n\n"
         << "  cppcrosshair editor start|stop|restart|status\n"
         << "  cppcrosshair overlay start|restart|show|toggle [--backend auto|wayland|x11]\n"
-        << "  cppcrosshair overlay stop|hide|status\n";
+        << "  cppcrosshair overlay stop|hide|status\n\n"
+        << "Compiled overlay backends:";
+#if CPP_CROSSHAIR_HAS_X11
+    std::cout << " X11";
+#endif
+#if CPP_CROSSHAIR_HAS_WAYLAND
+    std::cout << " Wayland";
+#endif
+    std::cout << "\n";
 }
 
 std::filesystem::path currentExecutable() {
@@ -281,6 +307,14 @@ int handleOverlay(const std::string& action, const std::string& backend,
         action != "show" && action != "toggle") {
         std::cerr << "--backend can only be used with overlay start, restart, show or toggle.\n";
         return 2;
+    }
+
+    if (backendOptionSpecified && backend != "auto" && !backendBuilt(backend)) {
+        std::cerr << "The " << backend << " backend was not built into this package.\n"
+                  << "Rebuild with -DCPPCROSSHAIR_ENABLE_"
+                  << (backend == "wayland" ? "WAYLAND" : "X11")
+                  << "=ON.\n";
+        return 1;
     }
 
     if (action == "start") {
