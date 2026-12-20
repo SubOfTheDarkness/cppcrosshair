@@ -10,3 +10,5 @@ pkg
 *.tar.zst
 
 *.tmp
+# Maintainer release artifacts
+dist/
