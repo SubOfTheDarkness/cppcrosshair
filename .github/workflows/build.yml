@@ -69,6 +69,13 @@ jobs:
       - name: Build all components
         run: cmake --build build --parallel 2
 
+      - name: Verify Designer UI strings are generated as translation IDs
+        run: |
+          ui_header="$(find build -type f -name 'ui_overlay_editor_window.h' -print -quit)"
+          test -n "$ui_header"
+          grep -F 'qtTrId("editor.tab.settings")' "$ui_header"
+          grep -F 'qtTrId("editor.language.label")' "$ui_header"
+
       - name: Build and inspect Debian package
         run: |
           cmake --build build --target package
@@ -122,6 +129,10 @@ jobs:
           test "$("$manager" --version)" = "CppCrosshair $version"
 
           export XDG_CONFIG_HOME="$RUNNER_TEMP/cppcrosshair-language-config"
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/cppcrosshair-runtime"
+          mkdir -p "$XDG_RUNTIME_DIR/cppcrosshair"
+          chmod 700 "$XDG_RUNTIME_DIR" "$XDG_RUNTIME_DIR/cppcrosshair"
+
           language_ru="$("$manager" language ru)"
           grep -F "Язык изменён: русский." <<< "$language_ru"
           ru_help="$("$manager" help)"
@@ -129,6 +140,48 @@ jobs:
           grep -F "Команды:" <<< "$ru_help"
           ru_overlay_help="$("$manager" overlay --help)"
           grep -F "Запустить оверлей" <<< "$ru_overlay_help"
+
+          # Simulate a running component so the formatted status path is tested
+          # in both languages without starting a GUI process in the headless CI.
+          python3 - "$XDG_RUNTIME_DIR/cppcrosshair/editor.sock" <<'PY' &
+          import os
+          import socket
+          import sys
+
+          path = sys.argv[1]
+          server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+          server.bind(path)
+          os.chmod(path, 0o600)
+          server.listen()
+          while True:
+              connection, _ = server.accept()
+              with connection:
+                  request = b""
+                  while not request.endswith(b"\\n"):
+                      chunk = connection.recv(256)
+                      if not chunk:
+                          break
+                      request += chunk
+                  command = request.strip()
+                  if command == b"STATUS":
+                      response = b"OK running\\n"
+                  elif command == b"RELOAD_LANGUAGE":
+                      response = b"OK language reloaded\\n"
+                  else:
+                      response = b"ERR unknown command\\n"
+                  connection.sendall(response)
+          PY
+          fake_status_pid=$!
+          for attempt in {1..50}; do
+            [[ -S "$XDG_RUNTIME_DIR/cppcrosshair/editor.sock" ]] && break
+            sleep 0.1
+          done
+          test -S "$XDG_RUNTIME_DIR/cppcrosshair/editor.sock"
+
+          ru_status="$("$manager" editor status 2>&1)"
+          grep -F "Редактор: запущен" <<< "$ru_status"
+          ! grep -F "cli." <<< "$ru_status"
+          ! grep -F "QString::arg" <<< "$ru_status"
 
           set +e
           overlay_ru_error="$("$overlay" --backend invalid 2>&1)"
@@ -138,6 +191,11 @@ jobs:
           grep -F "Недопустимый бэкенд 'invalid'." <<< "$overlay_ru_error"
 
           "$manager" language en
+          en_status="$("$manager" editor status 2>&1)"
+          grep -F "Editor: running" <<< "$en_status"
+          ! grep -F "cli." <<< "$en_status"
+          ! grep -F "QString::arg" <<< "$en_status"
+
           set +e
           overlay_en_error="$("$overlay" --backend invalid 2>&1)"
           overlay_en_status=$?
@@ -146,6 +204,8 @@ jobs:
           grep -F "Invalid backend 'invalid'." <<< "$overlay_en_error"
           en_help="$("$manager" help)"
           grep -F "Commands:" <<< "$en_help"
+          kill "$fake_status_pid"
+          wait "$fake_status_pid" 2>/dev/null || true
           "$manager" language system
           grep -F "language = system" "$XDG_CONFIG_HOME/cppcrosshair/config.ini"
 
