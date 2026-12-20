@@ -51,10 +51,8 @@ void printUsage() {
 #if !CPP_CROSSHAIR_HAS_X11 || !CPP_CROSSHAIR_HAS_WAYLAND || !CPP_CROSSHAIR_HAS_WINDOWS
 int backendNotBuilt(const char* backend) {
     const std::string name(backend);
-    const std::string environment =
-        name == "wayland" ? "WAYLAND" : name == "win32" ? "WIN32" : "X11";
     std::cerr << cppcrosshair::i18n::format(
-        "overlay.backend_not_built", name, environment) << "\n";
+        "overlay.backend_not_built", name) << "\n";
     return 1;
 }
 #endif

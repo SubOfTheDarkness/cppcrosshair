@@ -217,7 +217,7 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("cli.error.overlay_option_unknown");
     //% "Invalid backend '%1'. Choose auto, wayland, x11 or win32."
     (void)qtTrId("cli.error.backend_invalid");
-    //% "The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON."
+    //% "The %1 backend was not built into this package."
     (void)qtTrId("cli.error.backend_not_built");
     //% "Overlay is running."
     (void)qtTrId("cli.overlay.running");
@@ -247,7 +247,7 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("cli.component.overlay");
     //% "Usage: cppcrosshair-overlay [--backend auto|wayland|x11]"
     (void)qtTrId("overlay.usage");
-    //% "The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON."
+    //% "The %1 backend was not built into this package."
     (void)qtTrId("overlay.backend_not_built");
     //% "Invalid backend '%1'. Choose auto, wayland or x11."
     (void)qtTrId("overlay.backend.invalid");

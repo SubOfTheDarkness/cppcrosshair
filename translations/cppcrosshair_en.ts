@@ -534,8 +534,8 @@ Without an argument, show the current language setting.</translation>
         <translation>Invalid backend '%1'. Choose auto, wayland, x11 or win32.</translation>
     </message>
     <message id="cli.error.backend_not_built">
-        <source>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</source>
-        <translation>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</translation>
+        <source>The %1 backend was not built into this package.</source>
+        <translation>The %1 backend was not built into this package.</translation>
     </message>
     <message id="cli.overlay.running">
         <source>Overlay is running.</source>
@@ -594,8 +594,8 @@ Without an argument, show the current language setting.</translation>
         <translation>Usage: cppcrosshair-overlay [--backend auto|wayland|x11]</translation>
     </message>
     <message id="overlay.backend_not_built">
-        <source>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</source>
-        <translation>The %1 backend was not built into this package. Rebuild with -DCPPCROSSHAIR_ENABLE_%2=ON.</translation>
+        <source>The %1 backend was not built into this package.</source>
+        <translation>The %1 backend was not built into this package.</translation>
     </message>
     <message id="overlay.backend.invalid">
         <source>Invalid backend '%1'. Choose auto, wayland, x11 or win32.</source>

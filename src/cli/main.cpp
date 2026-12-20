@@ -671,9 +671,7 @@ int handleOverlay(int argc, char* argv[]) {
 
     if (backendOptionSpecified && backend != "auto" && !backendBuilt(backend)) {
         std::cerr << cppcrosshair::i18n::format(
-            "cli.error.backend_not_built", backend,
-            backend == "wayland" ? std::string("WAYLAND") :
-                backend == "win32" ? std::string("WIN32") : std::string("X11")) << "\n";
+            "cli.error.backend_not_built", backend) << "\n";
         return 1;
     }
 
