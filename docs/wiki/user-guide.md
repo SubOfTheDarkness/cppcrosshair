@@ -8,7 +8,9 @@
 4. Bind a compositor shortcut to `cppcrosshair overlay toggle`.
 
 The overlay starts when first requested. It is not necessary to start a separate
-daemon manually.
+daemon manually. The overlay reads its image and offsets at startup; after
+saving changes in an already open editor, reload them with
+`cppcrosshair overlay restart`.
 
 ## Commands
 

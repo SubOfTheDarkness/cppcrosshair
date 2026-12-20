@@ -7,7 +7,7 @@ arch=('x86_64')
 url="https://github.com/SubOfTheDarkness/cppcrosshair-qt"
 license=('GPL-3.0-or-later')
 depends=('qt6-base' 'libx11' 'libxext' 'libxpm' 'wayland')
-makedepends=('cmake' 'wayland')
+makedepends=('cmake' 'pkgconf' 'wayland')
 options=('!debug')
 
 build() {

@@ -34,6 +34,7 @@ struct OutputInfo {
 
 struct RegistryState {
     wl_compositor* compositor = nullptr;
+    uint32_t compositorVersion = 0;
     wl_shm* shm = nullptr;
     zwlr_layer_shell_v1* layerShell = nullptr;
     std::vector<std::unique_ptr<OutputInfo>> outputs;
@@ -193,9 +194,10 @@ void registryGlobal(void* data, wl_registry* registry, uint32_t name,
     auto* state = static_cast<RegistryState*>(data);
 
     if (std::strcmp(interface, wl_compositor_interface.name) == 0) {
+        state->compositorVersion = std::min(version, 4u);
         state->compositor = static_cast<wl_compositor*>(
             wl_registry_bind(registry, name, &wl_compositor_interface,
-                             std::min(version, 4u)));
+                             state->compositorVersion));
     } else if (std::strcmp(interface, wl_shm_interface.name) == 0) {
         state->shm = static_cast<wl_shm*>(
             wl_registry_bind(registry, name, &wl_shm_interface, 1));
@@ -239,7 +241,7 @@ int runWaylandOverlay() {
     wl_display* display = wl_display_connect(nullptr);
     if (!display) {
         std::cerr << "Cannot connect to the Wayland display.\n";
-        return 1;
+        return 2;
     }
 
     RegistryState registry;
@@ -302,6 +304,11 @@ int runWaylandOverlay() {
         OutputSurface state;
         state.surface = wl_compositor_create_surface(registry.compositor);
         state.scale = output->scale;
+        if (state.scale > 1 && registry.compositorVersion < 3) {
+            std::cerr << "The compositor does not support buffer scaling; "
+                         "using 1:1 output coordinates.\n";
+            state.scale = 1;
+        }
         state.logicalWidth = std::max(1, pixelWidth / state.scale);
         state.logicalHeight = std::max(1, pixelHeight / state.scale);
         state.visible = &visible;

@@ -6,7 +6,7 @@ build-appimage
 .clangd
 .git
 pkg
-src
+
 *.tar.zst
 
 *.tmp

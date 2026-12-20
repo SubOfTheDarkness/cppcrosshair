@@ -38,7 +38,7 @@ int main() {
         }
 
         if (xDisplay && *xDisplay) {
-            std::cerr << "The Wayland compositor does not expose wlr-layer-shell; "
+            std::cerr << "The native Wayland layer-shell backend is unavailable; "
                          "falling back to X11/XWayland.\n";
             return runX11Overlay();
         }

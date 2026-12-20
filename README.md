@@ -20,8 +20,8 @@ cmake --build build
 sudo cmake --install build
 ```
 
-On Arch Linux, the runtime/build packages include `qt6-base`, `libx11`,
-`libxext`, `libxpm`, `wayland` and `cmake`.
+On Arch Linux, install `qt6-base`, `libx11`, `libxext`, `libxpm` and
+`wayland`. The build also needs `cmake` and `pkgconf`.
 
 ## Run
 
