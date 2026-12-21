@@ -956,13 +956,26 @@ int runTui() {
         }
     };
 
+    auto lastRender = std::chrono::steady_clock::time_point{};
     while (true) {
-        renderMain();
-        const int key = terminal.readKey(150);
+        const auto now = std::chrono::steady_clock::now();
+        if (now - lastRender >= std::chrono::milliseconds(700)) {
+            renderMain();
+            lastRender = now;
+        }
+        const int key = terminal.readKey(100);
         if (key == 3 || key == 'q' || key == 'Q') return 0;
-        if (key == 1001) selected = (selected + 6) % 7;
-        else if (key == 1002) selected = (selected + 1) % 7;
-        else if (key != 10) continue;
+        if (key == 1001) {
+            selected = (selected + 6) % 7;
+            lastRender = {};
+            continue;
+        }
+        if (key == 1002) {
+            selected = (selected + 1) % 7;
+            lastRender = {};
+            continue;
+        }
+        if (key != 10) continue;
 
         switch (selected) {
         case 0: {
@@ -1000,6 +1013,7 @@ int runTui() {
         default:
             break;
         }
+        lastRender = {};
     }
 }
 
