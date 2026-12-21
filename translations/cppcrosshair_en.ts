@@ -753,6 +753,26 @@ Without an argument, show the current language setting.</translation>
         <source>ERR unknown command</source>
         <translation>ERR unknown command</translation>
     </message>
+    <message id="tui.main_menu">
+        <source>Main menu</source>
+        <translation>Main menu</translation>
+    </message>
+    <message id="tui.show">
+        <source>Show</source>
+        <translation>Show</translation>
+    </message>
+    <message id="tui.hide">
+        <source>Hide</source>
+        <translation>Hide</translation>
+    </message>
+    <message id="tui.start">
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message id="tui.stop">
+        <source>Stop</source>
+        <translation>Stop</translation>
+    </message>
     <message id="tui.overlay">
         <source>Overlay</source>
         <translation>Overlay</translation>

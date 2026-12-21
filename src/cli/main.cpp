@@ -22,7 +22,7 @@
 #include <vector>
 
 #ifndef CPP_CROSSHAIR_VERSION
-#define CPP_CROSSHAIR_VERSION "2.0.0"
+#define CPP_CROSSHAIR_VERSION "2.1.0"
 #endif
 
 #ifndef CPP_CROSSHAIR_LIBEXECDIR_REL
@@ -824,6 +824,19 @@ int runTui() {
         return 0;
     }
 
+    const auto paint = [](const std::string& value, const char* code) {
+        return std::string("\x1b[") + code + "m" + value + "\x1b[0m";
+    };
+    const auto cyan = [&](const std::string& value) { return paint(value, "36"); };
+    const auto green = [&](const std::string& value) { return paint(value, "32"); };
+    const auto red = [&](const std::string& value) { return paint(value, "31"); };
+    const auto muted = [&](const std::string& value) { return paint(value, "90"); };
+    const auto repeat = [](const std::string& value, std::size_t count) {
+        std::string result;
+        for (std::size_t i = 0; i < count; ++i) result += value;
+        return result;
+    };
+
     auto config = cppcrosshair::loadConfig();
     int selected = 0;
     std::string overlayStatus;
@@ -832,71 +845,90 @@ int runTui() {
     bool editorRunning = false;
     auto lastStatusUpdate = std::chrono::steady_clock::time_point{};
 
-    const auto refreshStatus = [&]() {
+    const auto refreshStatus = [&](bool force = false) {
         const auto now = std::chrono::steady_clock::now();
-        if (now - lastStatusUpdate < std::chrono::milliseconds(700)) return;
+        if (!force && now - lastStatusUpdate < std::chrono::milliseconds(500)) return;
         overlayRunning = queryStatus(Service::Overlay, overlayStatus, 150);
         editorRunning = queryStatus(Service::Editor, editorStatus, 150);
         lastStatusUpdate = now;
     };
 
-    const auto statusText = [](bool running, const std::string& response) {
-        if (!running) return cppcrosshair::i18n::text("tui.stopped");
-        std::string result = cppcrosshair::i18n::text("tui.running");
+    const auto statusText = [&](bool running, const std::string& response) {
+        if (!running) return red(cppcrosshair::i18n::text("tui.stopped"));
+        std::string result = green(cppcrosshair::i18n::text("tui.running"));
         if (response.rfind("OK running", 0) == 0 && response.size() > 10) {
-            result += response.substr(10);
+            result += muted(response.substr(10));
         }
         return result;
     };
 
     const auto renderMain = [&]() {
         refreshStatus();
+        const bool overlayVisible = overlayRunning &&
+            overlayStatus.find("hidden") == std::string::npos;
+        const std::string showAction = overlayVisible
+            ? red(cppcrosshair::i18n::text("tui.hide"))
+            : green(cppcrosshair::i18n::text("tui.show"));
+        const std::string overlayProcessAction = overlayRunning
+            ? red(cppcrosshair::i18n::text("tui.stop"))
+            : green(cppcrosshair::i18n::text("tui.start"));
+        const std::string editorProcessAction = editorRunning
+            ? red(cppcrosshair::i18n::text("tui.stop"))
+            : green(cppcrosshair::i18n::text("tui.start"));
+
+        const std::string title = "CppCrosshair " CPP_CROSSHAIR_VERSION;
         std::cout << "\x1b[2J\x1b[H";
-        std::cout << "CppCrosshair " << CPP_CROSSHAIR_VERSION << "\n\n";
-        std::cout << cppcrosshair::i18n::text("tui.overlay") << "\n";
-        const std::vector<std::string> items = {
-            cppcrosshair::i18n::text("tui.show_hide"),
-            cppcrosshair::i18n::text("tui.start_stop"),
-            cppcrosshair::i18n::text("tui.backend") + "  [" + config.overlayBackend + "]",
-            cppcrosshair::i18n::text("tui.status") + ": " +
-                statusText(overlayRunning, overlayStatus),
-            cppcrosshair::i18n::text("tui.editor"),
-            cppcrosshair::i18n::text("tui.start_stop"),
-            cppcrosshair::i18n::text("tui.status") + ": " +
-                statusText(editorRunning, editorStatus),
-            cppcrosshair::i18n::text("tui.logs"),
-            cppcrosshair::i18n::text("tui.overlay_log"),
-            cppcrosshair::i18n::text("tui.editor_log"),
-            cppcrosshair::i18n::text("tui.exit")
+        std::cout << cyan("┌─ " + title + " ") << muted(repeat("─", 52)) << "\n";
+        std::cout << cyan("│") << "  " << muted(cppcrosshair::i18n::text("tui.main_menu")) << "\n";
+        std::cout << cyan("├─") << muted(repeat("─", 73)) << "\n";
+
+        const auto category = [&](const std::string& name) {
+            std::cout << cyan("│") << "  " << muted(name) << "\n";
         };
-        const int selectable[] = {0, 1, 2, 5, 8, 9, 10};
-        for (int i = 0; i < 11; ++i) {
-            if (i == 4 || i == 7) {
-                std::cout << "\n" << items[static_cast<std::size_t>(i)] << "\n";
-                continue;
-            }
-            bool active = false;
-            for (int j = 0; j < 7; ++j) {
-                if (selectable[j] == i && j == selected) active = true;
-            }
-            if (i == 3 || i == 6) {
-                std::cout << "    " << items[static_cast<std::size_t>(i)] << "\n";
-            } else {
-                std::cout << (active ? "  > " : "    ")
-                          << items[static_cast<std::size_t>(i)] << "\n";
-            }
-        }
-        std::cout << "\n" << cppcrosshair::i18n::text("tui.help") << std::flush;
+        const auto item = [&](int index, const std::string& label,
+                              const std::string& value = std::string()) {
+            const bool active = selected == index;
+            std::string prefix = active ? cyan("│  › ") : "│    ";
+            std::string content = label;
+            if (!value.empty()) content += "  " + value;
+            if (active) content = "\x1b[47;30m" + content + "\x1b[0m";
+            std::cout << prefix << content << "\n";
+        };
+
+        category(cppcrosshair::i18n::text("tui.overlay"));
+        item(0, cppcrosshair::i18n::text("tui.show_hide"), showAction);
+        item(1, cppcrosshair::i18n::text("tui.start_stop"), overlayProcessAction);
+        item(2, cppcrosshair::i18n::text("tui.backend"),
+             cyan("< " + config.overlayBackend + " >"));
+        std::cout << cyan("│    ") << cppcrosshair::i18n::text("tui.status")
+                  << ": " << statusText(overlayRunning, overlayStatus) << "\n";
+
+        category(cppcrosshair::i18n::text("tui.editor"));
+        item(3, cppcrosshair::i18n::text("tui.start_stop"), editorProcessAction);
+        std::cout << cyan("│    ") << cppcrosshair::i18n::text("tui.status")
+                  << ": " << statusText(editorRunning, editorStatus) << "\n";
+
+        category(cppcrosshair::i18n::text("tui.logs"));
+        item(4, cppcrosshair::i18n::text("tui.overlay_log"));
+        item(5, cppcrosshair::i18n::text("tui.editor_log"));
+        std::cout << cyan("│") << "\n";
+        item(6, cppcrosshair::i18n::text("tui.exit"));
+        std::cout << cyan("└") << muted(repeat("─", 75)) << "\n\n";
+
+        std::cout << muted(cppcrosshair::i18n::text("tui.help")) << "\n";
+        std::cout << muted("Overlay: ") << statusText(overlayRunning, overlayStatus)
+                  << muted("    Editor: ") << statusText(editorRunning, editorStatus)
+                  << std::flush;
     };
 
     const auto runLogViewer = [&](Service service) {
         const QString path = logFile(service);
         QFile file(path);
         std::cout << "\x1b[2J\x1b[H"
-                  << cppcrosshair::i18n::text(
-                         service == Service::Overlay ? "tui.overlay_log" : "tui.editor_log")
-                  << "\n" << path.toUtf8().constData() << "\n"
-                  << cppcrosshair::i18n::text("tui.log_help") << "\n\n";
+                  << cyan(cppcrosshair::i18n::text(
+                         service == Service::Overlay ? "tui.overlay_log" : "tui.editor_log"))
+                  << "\n" << muted(toUtf8(path)) << "\n"
+                  << muted(cppcrosshair::i18n::text("tui.log_help")) << "\n\n";
         qint64 offset = 0;
         bool initialized = false;
         while (true) {
@@ -933,12 +965,18 @@ int runTui() {
             if (backends[i].first == config.overlayBackend) current = static_cast<int>(i);
         }
         while (true) {
-            std::cout << "\x1b[2J\x1b[H" << cppcrosshair::i18n::text("tui.backend") << "\n\n";
+            std::cout << "\x1b[2J\x1b[H" << cyan(cppcrosshair::i18n::text("tui.backend"))
+                      << "\n\n";
             for (std::size_t i = 0; i < backends.size(); ++i) {
-                std::cout << (static_cast<int>(i) == current ? "  > " : "    ")
-                          << backends[i].second << "\n";
+                const bool active = static_cast<int>(i) == current;
+                const std::string marker = active ? cyan("› ") : "  ";
+                const std::string value = backends[i].second +
+                    (backends[i].first == config.overlayBackend ? green("  ✓") : "");
+                std::cout << marker << (active ? "\x1b[47;30m" + value + "\x1b[0m" : value)
+                          << "\n";
             }
-            std::cout << "\n" << cppcrosshair::i18n::text("tui.submenu_help") << std::flush;
+            std::cout << "\n" << muted(cppcrosshair::i18n::text("tui.submenu_help"))
+                      << std::flush;
             const int key = terminal.readKey();
             if (key == 1001) current = (current + static_cast<int>(backends.size()) - 1) %
                                       static_cast<int>(backends.size());
@@ -947,7 +985,7 @@ int runTui() {
             else if (key == 10) {
                 config.overlayBackend = backends[static_cast<std::size_t>(current)].first;
                 if (!cppcrosshair::saveConfig(config)) {
-                    std::cout << "\n" << cppcrosshair::i18n::text("cli.language.save_failed")
+                    std::cout << "\n" << red(cppcrosshair::i18n::text("cli.language.save_failed"))
                               << std::flush;
                     terminal.readKey(1200);
                 }
@@ -959,11 +997,11 @@ int runTui() {
     auto lastRender = std::chrono::steady_clock::time_point{};
     while (true) {
         const auto now = std::chrono::steady_clock::now();
-        if (now - lastRender >= std::chrono::milliseconds(700)) {
+        if (now - lastRender >= std::chrono::milliseconds(250)) {
             renderMain();
             lastRender = now;
         }
-        const int key = terminal.readKey(100);
+        const int key = terminal.readKey(80);
         if (key == 3 || key == 'q' || key == 'Q') return 0;
         if (key == 1001) {
             selected = (selected + 6) % 7;

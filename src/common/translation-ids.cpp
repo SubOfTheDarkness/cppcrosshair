@@ -327,6 +327,16 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("wayland.update_surfaces");
     //% "ERR unknown command"
     (void)qtTrId("ipc.unknown_command");
+    //% "Main menu"
+    (void)qtTrId("tui.main_menu");
+    //% "Show"
+    (void)qtTrId("tui.show");
+    //% "Hide"
+    (void)qtTrId("tui.hide");
+    //% "Start"
+    (void)qtTrId("tui.start");
+    //% "Stop"
+    (void)qtTrId("tui.stop");
     //% "Overlay"
     (void)qtTrId("tui.overlay");
     //% "Show / Hide"
