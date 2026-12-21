@@ -87,7 +87,7 @@ This builds the Arch package, installs any missing dependencies through pacman a
 
 ### Windows
 
-Windows builds use the native Win32 overlay backend and Qt 6. See the [project Wiki](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki) for platform-specific build and setup instructions.
+Windows builds use the native Win32 overlay backend and Qt 6. See the [installation guide](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki/installation) in the project Wiki for platform-specific build and setup instructions.
 
 ## Quick start
 
@@ -114,7 +114,7 @@ cppcrosshair overlay switch
 
 Use `cppcrosshair --help`, `cppcrosshair editor --help` and `cppcrosshair overlay --help` for command reference.
 
-The [project Wiki](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki) contains the full user guide, installation instructions, configuration reference, troubleshooting and technical documentation.
+The project documentation is hosted in the [GitHub Wiki](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki): [user guide](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki/user-guide), [installation](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki/installation), [configuration](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki/configuration), [overlay backends](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki/overlay-backends), [troubleshooting](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki/troubleshooting) and [architecture](https://github.com/SubOfTheDarkness/cppcrosshair-qt/wiki/architecture).
 
 ## AI-assisted development
 
