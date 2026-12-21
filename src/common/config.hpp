@@ -19,6 +19,7 @@ struct Config {
     int offsetX = 0;
     int offsetY = 0;
     std::string language = "system";
+    std::string overlayBackend = "auto";
 };
 
 inline QString fromUtf8(const std::string& value) {
@@ -55,6 +56,13 @@ inline Config loadConfig() {
         language == QStringLiteral("en") ||
         language == QStringLiteral("ru")) {
         config.language = toUtf8(language);
+    }
+
+    const QString backend = settings.value(
+        QStringLiteral("Overlay/backend"), QStringLiteral("auto")).toString();
+    if (backend == QStringLiteral("auto") || backend == QStringLiteral("wayland") ||
+        backend == QStringLiteral("x11") || backend == QStringLiteral("win32")) {
+        config.overlayBackend = toUtf8(backend);
     }
 
     const QString imagePath =
@@ -102,6 +110,7 @@ inline bool saveConfig(const Config& config) {
     output << "\n[Overlay]\n";
     output << "xpm_path = "
            << QDir::fromNativeSeparators(fromUtf8(config.xpmPath)) << "\n";
+    output << "backend = " << fromUtf8(config.overlayBackend) << "\n";
     output << "offset_x = " << config.offsetX << "\n";
     output << "offset_y = " << config.offsetY << "\n";
     output.flush();

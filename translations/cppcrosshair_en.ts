@@ -212,7 +212,7 @@ Commands:
   language [system|en|ru]  Get or set the interface language
   help [editor|overlay]  Show command help
 
-Run 'cppcrosshair editor --help' or 'cppcrosshair overlay --help' for component commands.</source>
+Run without arguments to open the interactive menu. Run 'cppcrosshair editor --help' or 'cppcrosshair overlay --help' for component commands.</source>
         <translation>CppCrosshair %1
 
 Usage: cppcrosshair &lt;command&gt; [arguments]
@@ -752,6 +752,102 @@ Without an argument, show the current language setting.</translation>
     <message id="ipc.unknown_command">
         <source>ERR unknown command</source>
         <translation>ERR unknown command</translation>
+    </message>
+    <message id="tui.main_menu">
+        <source>Main menu</source>
+        <translation>Main menu</translation>
+    </message>
+    <message id="tui.show">
+        <source>Show</source>
+        <translation>Show</translation>
+    </message>
+    <message id="tui.hide">
+        <source>Hide</source>
+        <translation>Hide</translation>
+    </message>
+    <message id="tui.start">
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message id="tui.stop">
+        <source>Stop</source>
+        <translation>Stop</translation>
+    </message>
+    <message id="tui.overlay">
+        <source>Overlay</source>
+        <translation>Overlay</translation>
+    </message>
+    <message id="tui.show_hide">
+        <source>Show / Hide</source>
+        <translation>Show / Hide</translation>
+    </message>
+    <message id="tui.start_stop">
+        <source>Start / Stop</source>
+        <translation>Start / Stop</translation>
+    </message>
+    <message id="tui.backend">
+        <source>Backend</source>
+        <translation>Backend</translation>
+    </message>
+    <message id="tui.status">
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message id="tui.editor">
+        <source>Editor</source>
+        <translation>Editor</translation>
+    </message>
+    <message id="tui.logs">
+        <source>Logs</source>
+        <translation>Logs</translation>
+    </message>
+    <message id="tui.overlay_log">
+        <source>Overlay log</source>
+        <translation>Overlay log</translation>
+    </message>
+    <message id="tui.editor_log">
+        <source>Editor log</source>
+        <translation>Editor log</translation>
+    </message>
+    <message id="tui.exit">
+        <source>Quit</source>
+        <translation>Quit</translation>
+    </message>
+    <message id="tui.running">
+        <source>running</source>
+        <translation>running</translation>
+    </message>
+    <message id="tui.stopped">
+        <source>stopped</source>
+        <translation>stopped</translation>
+    </message>
+    <message id="tui.help">
+        <source>Up/Down: navigate   Enter: select   Q: quit</source>
+        <translation>Up/Down: navigate   Enter: select   Q: quit</translation>
+    </message>
+    <message id="tui.submenu_help">
+        <source>Up/Down: select   Enter: apply   Esc: back</source>
+        <translation>Up/Down: select   Enter: apply   Esc: back</translation>
+    </message>
+    <message id="tui.backend_auto">
+        <source>Auto</source>
+        <translation>Auto</translation>
+    </message>
+    <message id="tui.backend_wayland">
+        <source>Wayland</source>
+        <translation>Wayland</translation>
+    </message>
+    <message id="tui.backend_x11">
+        <source>X11</source>
+        <translation>X11</translation>
+    </message>
+    <message id="tui.backend_win32">
+        <source>Win32</source>
+        <translation>Win32</translation>
+    </message>
+    <message id="tui.log_help">
+        <source>Following new entries automatically. Esc: back</source>
+        <translation>Following new entries automatically. Esc: back</translation>
     </message>
 </context>
 </TS>
