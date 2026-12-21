@@ -896,15 +896,15 @@ int runTui() {
         };
 
         category(cppcrosshair::i18n::text("tui.overlay"));
-        item(0, cppcrosshair::i18n::text("tui.show_hide"), showAction);
-        item(1, cppcrosshair::i18n::text("tui.start_stop"), overlayProcessAction);
+        item(0, showAction);
+        item(1, overlayProcessAction);
         item(2, cppcrosshair::i18n::text("tui.backend"),
              cyan("< " + config.overlayBackend + " >"));
         std::cout << cyan("│    ") << cppcrosshair::i18n::text("tui.status")
                   << ": " << statusText(overlayRunning, overlayStatus) << "\n";
 
         category(cppcrosshair::i18n::text("tui.editor"));
-        item(3, cppcrosshair::i18n::text("tui.start_stop"), editorProcessAction);
+        item(3, editorProcessAction);
         std::cout << cyan("│    ") << cppcrosshair::i18n::text("tui.status")
                   << ": " << statusText(editorRunning, editorStatus) << "\n";
 
