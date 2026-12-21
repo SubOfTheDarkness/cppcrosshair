@@ -4,6 +4,8 @@ This guide explains how to create a crosshair, run the overlay and bind a keyboa
 
 ## First launch
 
+Run `cppcrosshair` without arguments to open the interactive terminal menu. It provides overlay visibility and process controls, editor start/stop, backend selection, and live log views. Use the arrow keys and Enter to navigate; press `Q` to leave the menu without stopping running components. All existing command-line commands remain available.
+
 Start the editor:
 
 ```sh

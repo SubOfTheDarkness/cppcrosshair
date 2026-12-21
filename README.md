@@ -83,6 +83,8 @@ This builds the Arch package, installs any missing dependencies through pacman a
 
 ## Quick start
 
+Run `cppcrosshair` without arguments to open the interactive terminal menu. Use the arrow keys and Enter to manage the overlay and editor, choose the overlay backend, and follow component logs. Press `Q` to leave the menu; running components are left untouched. The command-line interface remains available when arguments are supplied.
+
 Launch the editor and draw a crosshair:
 
 ```sh

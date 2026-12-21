@@ -101,7 +101,7 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("about.license_text");
     //% "exit"
     (void)qtTrId("about.close");
-    //% "CppCrosshair %1\n\nUsage: cppcrosshair <command> [arguments]\n\nCommands:\n  status                 Show editor and overlay status\n  version                Show application version\n  editor <command>       Manage the editor\n  overlay <command>      Manage the overlay\n  language [system|en|ru]  Get or set the interface language\n  help [editor|overlay]  Show command help\n\nRun 'cppcrosshair editor --help' or 'cppcrosshair overlay --help' for component commands."
+    //% "CppCrosshair %1\n\nUsage: cppcrosshair <command> [arguments]\n\nCommands:\n  status                 Show editor and overlay status\n  version                Show application version\n  editor <command>       Manage the editor\n  overlay <command>      Manage the overlay\n  language [system|en|ru]  Get or set the interface language\n  help [editor|overlay]  Show command help\n\nRun without arguments to open the interactive menu. Run 'cppcrosshair editor --help' or 'cppcrosshair overlay --help' for component commands."
     (void)qtTrId("cli.help.root");
     //% "Compiled overlay backends:"
     (void)qtTrId("cli.help.compiled_backends");
@@ -327,4 +327,42 @@ void cppcrosshairTranslationCatalogAnchors() {
     (void)qtTrId("wayland.update_surfaces");
     //% "ERR unknown command"
     (void)qtTrId("ipc.unknown_command");
+    //% "Overlay"
+    (void)qtTrId("tui.overlay");
+    //% "Show / Hide"
+    (void)qtTrId("tui.show_hide");
+    //% "Start / Stop"
+    (void)qtTrId("tui.start_stop");
+    //% "Backend"
+    (void)qtTrId("tui.backend");
+    //% "Status"
+    (void)qtTrId("tui.status");
+    //% "Editor"
+    (void)qtTrId("tui.editor");
+    //% "Logs"
+    (void)qtTrId("tui.logs");
+    //% "Overlay log"
+    (void)qtTrId("tui.overlay_log");
+    //% "Editor log"
+    (void)qtTrId("tui.editor_log");
+    //% "Quit"
+    (void)qtTrId("tui.exit");
+    //% "running"
+    (void)qtTrId("tui.running");
+    //% "stopped"
+    (void)qtTrId("tui.stopped");
+    //% "Up/Down: navigate   Enter: select   Q: quit"
+    (void)qtTrId("tui.help");
+    //% "Up/Down: select   Enter: apply   Esc: back"
+    (void)qtTrId("tui.submenu_help");
+    //% "Auto"
+    (void)qtTrId("tui.backend_auto");
+    //% "Wayland"
+    (void)qtTrId("tui.backend_wayland");
+    //% "X11"
+    (void)qtTrId("tui.backend_x11");
+    //% "Win32"
+    (void)qtTrId("tui.backend_win32");
+    //% "Following new entries automatically. Esc: back"
+    (void)qtTrId("tui.log_help");
 }

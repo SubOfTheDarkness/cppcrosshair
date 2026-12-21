@@ -212,7 +212,7 @@ Commands:
   language [system|en|ru]  Get or set the interface language
   help [editor|overlay]  Show command help
 
-Run 'cppcrosshair editor --help' or 'cppcrosshair overlay --help' for component commands.</source>
+Запустите без аргументов, чтобы открыть интерактивное меню. Для справки по компонентам выполните 'cppcrosshair editor --help' или 'cppcrosshair overlay --help'.</source>
         <translation>CppCrosshair %1
 
 Использование: cppcrosshair &lt;команда&gt; [аргументы]
@@ -752,6 +752,82 @@ Without an argument, show the current language setting.</source>
     <message id="ipc.unknown_command">
         <source>ERR unknown command</source>
         <translation>ERR неизвестная команда</translation>
+    </message>
+    <message id="tui.overlay">
+        <source>Overlay</source>
+        <translation>Оверлей</translation>
+    </message>
+    <message id="tui.show_hide">
+        <source>Show / Hide</source>
+        <translation>Показать / Скрыть</translation>
+    </message>
+    <message id="tui.start_stop">
+        <source>Start / Stop</source>
+        <translation>Запустить / Остановить</translation>
+    </message>
+    <message id="tui.backend">
+        <source>Backend</source>
+        <translation>Бэкенд</translation>
+    </message>
+    <message id="tui.status">
+        <source>Status</source>
+        <translation>Состояние</translation>
+    </message>
+    <message id="tui.editor">
+        <source>Editor</source>
+        <translation>Редактор</translation>
+    </message>
+    <message id="tui.logs">
+        <source>Logs</source>
+        <translation>Журналы</translation>
+    </message>
+    <message id="tui.overlay_log">
+        <source>Overlay log</source>
+        <translation>Журнал оверлея</translation>
+    </message>
+    <message id="tui.editor_log">
+        <source>Editor log</source>
+        <translation>Журнал редактора</translation>
+    </message>
+    <message id="tui.exit">
+        <source>Quit</source>
+        <translation>Выход</translation>
+    </message>
+    <message id="tui.running">
+        <source>running</source>
+        <translation>запущен</translation>
+    </message>
+    <message id="tui.stopped">
+        <source>stopped</source>
+        <translation>остановлен</translation>
+    </message>
+    <message id="tui.help">
+        <source>Up/Down: navigate   Enter: select   Q: quit</source>
+        <translation>Вверх/Вниз: навигация   Enter: выбрать   Q: выход</translation>
+    </message>
+    <message id="tui.submenu_help">
+        <source>Up/Down: select   Enter: apply   Esc: back</source>
+        <translation>Вверх/Вниз: выбрать   Enter: применить   Esc: назад</translation>
+    </message>
+    <message id="tui.backend_auto">
+        <source>Auto</source>
+        <translation>Авто</translation>
+    </message>
+    <message id="tui.backend_wayland">
+        <source>Wayland</source>
+        <translation>Wayland</translation>
+    </message>
+    <message id="tui.backend_x11">
+        <source>X11</source>
+        <translation>X11</translation>
+    </message>
+    <message id="tui.backend_win32">
+        <source>Win32</source>
+        <translation>Win32</translation>
+    </message>
+    <message id="tui.log_help">
+        <source>Following new entries automatically. Esc: back</source>
+        <translation>Новые записи показываются автоматически. Esc: назад</translation>
     </message>
 </context>
 </TS>

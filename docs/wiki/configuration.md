@@ -13,7 +13,7 @@ The application uses:
 
 | File | Purpose |
 | --- | --- |
-| `config.ini` | Interface language, image path and center offsets. |
+| `config.ini` | Interface language, image path, backend preference and center offsets. |
 | `crosshair.xpm` | Default crosshair image. |
 
 ## config.ini
@@ -28,6 +28,7 @@ language = system
 xpm_path = /home/user/.config/cppcrosshair/crosshair.xpm
 offset_x = 0
 offset_y = 0
+backend = auto
 ```
 
 ### General settings
@@ -50,6 +51,7 @@ The editor provides the same selector in its Settings tab. A language change is 
 - `xpm_path`: path to the crosshair XPM file. By default, this is `crosshair.xpm` in the configuration directory.
 - `offset_x`: horizontal shift from screen center. Positive values move right.
 - `offset_y`: vertical shift from screen center. Positive values move down.
+- `backend`: preferred overlay backend for the interactive terminal menu (`auto`, `wayland`, `x11` or `win32`, depending on the build). The default is `auto`. Changing this setting does not restart an already running overlay; it takes effect the next time the overlay starts.
 
 The image path may point to another XPM file. Keep that file available while the overlay is running. The editor saves the image and offsets to the same configuration directory.
 

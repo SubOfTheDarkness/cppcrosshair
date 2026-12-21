@@ -2,6 +2,7 @@
 #include "config.hpp"
 #include "i18n.hpp"
 #include "process-manager.hpp"
+#include "terminal.hpp"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -13,6 +14,8 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <chrono>
+#include <utility>
 #include <deque>
 #include <iostream>
 #include <string>
@@ -814,6 +817,192 @@ int handleLanguage(QCoreApplication& application, int argc, char* argv[]) {
     return 0;
 }
 
+int runTui() {
+    cppcrosshair::terminal::Session terminal;
+    if (!terminal.active()) {
+        printRootHelp();
+        return 0;
+    }
+
+    auto config = cppcrosshair::loadConfig();
+    int selected = 0;
+    std::string overlayStatus;
+    std::string editorStatus;
+    bool overlayRunning = false;
+    bool editorRunning = false;
+    auto lastStatusUpdate = std::chrono::steady_clock::time_point{};
+
+    const auto refreshStatus = [&]() {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - lastStatusUpdate < std::chrono::milliseconds(700)) return;
+        overlayRunning = queryStatus(Service::Overlay, overlayStatus, 150);
+        editorRunning = queryStatus(Service::Editor, editorStatus, 150);
+        lastStatusUpdate = now;
+    };
+
+    const auto statusText = [](bool running, const std::string& response) {
+        if (!running) return cppcrosshair::i18n::text("tui.stopped");
+        std::string result = cppcrosshair::i18n::text("tui.running");
+        if (response.rfind("OK running", 0) == 0 && response.size() > 10) {
+            result += response.substr(10);
+        }
+        return result;
+    };
+
+    const auto renderMain = [&]() {
+        refreshStatus();
+        std::cout << "\x1b[2J\x1b[H";
+        std::cout << "CppCrosshair " << CPP_CROSSHAIR_VERSION << "\n\n";
+        std::cout << cppcrosshair::i18n::text("tui.overlay") << "\n";
+        const std::vector<std::string> items = {
+            cppcrosshair::i18n::text("tui.show_hide"),
+            cppcrosshair::i18n::text("tui.start_stop"),
+            cppcrosshair::i18n::text("tui.backend") + "  [" + config.overlayBackend + "]",
+            cppcrosshair::i18n::text("tui.status") + ": " +
+                statusText(overlayRunning, overlayStatus),
+            cppcrosshair::i18n::text("tui.editor"),
+            cppcrosshair::i18n::text("tui.start_stop"),
+            cppcrosshair::i18n::text("tui.status") + ": " +
+                statusText(editorRunning, editorStatus),
+            cppcrosshair::i18n::text("tui.logs"),
+            cppcrosshair::i18n::text("tui.overlay_log"),
+            cppcrosshair::i18n::text("tui.editor_log"),
+            cppcrosshair::i18n::text("tui.exit")
+        };
+        const int selectable[] = {0, 1, 2, 5, 8, 9, 10};
+        for (int i = 0; i < 11; ++i) {
+            if (i == 4 || i == 7) {
+                std::cout << "\n" << items[static_cast<std::size_t>(i)] << "\n";
+                continue;
+            }
+            bool active = false;
+            for (int j = 0; j < 7; ++j) {
+                if (selectable[j] == i && j == selected) active = true;
+            }
+            if (i == 3 || i == 6) {
+                std::cout << "    " << items[static_cast<std::size_t>(i)] << "\n";
+            } else {
+                std::cout << (active ? "  > " : "    ")
+                          << items[static_cast<std::size_t>(i)] << "\n";
+            }
+        }
+        std::cout << "\n" << cppcrosshair::i18n::text("tui.help") << std::flush;
+    };
+
+    const auto runLogViewer = [&](Service service) {
+        const QString path = logFile(service);
+        QFile file(path);
+        std::cout << "\x1b[2J\x1b[H"
+                  << cppcrosshair::i18n::text(
+                         service == Service::Overlay ? "tui.overlay_log" : "tui.editor_log")
+                  << "\n" << path.toUtf8().constData() << "\n"
+                  << cppcrosshair::i18n::text("tui.log_help") << "\n\n";
+        qint64 offset = 0;
+        bool initialized = false;
+        while (true) {
+            if (!file.isOpen() && QFileInfo::exists(path)) {
+                file.setFileName(path);
+                if (file.open(QIODevice::ReadOnly)) {
+                    offset = printLastLogLines(file, 18);
+                    initialized = true;
+                }
+            }
+            if (file.isOpen() && initialized) {
+                printAppendedLogData(file, offset);
+            }
+            const int key = terminal.readKey(100);
+            if (key == 27 || key == 3 || key == 'q' || key == 'Q') break;
+        }
+    };
+
+    const auto chooseBackend = [&]() {
+        std::vector<std::pair<std::string, std::string>> backends = {
+            {"auto", cppcrosshair::i18n::text("tui.backend_auto")}
+        };
+#if CPP_CROSSHAIR_HAS_WAYLAND
+        backends.emplace_back("wayland", cppcrosshair::i18n::text("tui.backend_wayland"));
+#endif
+#if CPP_CROSSHAIR_HAS_X11
+        backends.emplace_back("x11", cppcrosshair::i18n::text("tui.backend_x11"));
+#endif
+#if CPP_CROSSHAIR_HAS_WINDOWS
+        backends.emplace_back("win32", cppcrosshair::i18n::text("tui.backend_win32"));
+#endif
+        int current = 0;
+        for (std::size_t i = 0; i < backends.size(); ++i) {
+            if (backends[i].first == config.overlayBackend) current = static_cast<int>(i);
+        }
+        while (true) {
+            std::cout << "\x1b[2J\x1b[H" << cppcrosshair::i18n::text("tui.backend") << "\n\n";
+            for (std::size_t i = 0; i < backends.size(); ++i) {
+                std::cout << (static_cast<int>(i) == current ? "  > " : "    ")
+                          << backends[i].second << "\n";
+            }
+            std::cout << "\n" << cppcrosshair::i18n::text("tui.submenu_help") << std::flush;
+            const int key = terminal.readKey();
+            if (key == 1001) current = (current + static_cast<int>(backends.size()) - 1) %
+                                      static_cast<int>(backends.size());
+            else if (key == 1002) current = (current + 1) % static_cast<int>(backends.size());
+            else if (key == 27 || key == 3) return;
+            else if (key == 10) {
+                config.overlayBackend = backends[static_cast<std::size_t>(current)].first;
+                if (!cppcrosshair::saveConfig(config)) {
+                    std::cout << "\n" << cppcrosshair::i18n::text("cli.language.save_failed")
+                              << std::flush;
+                    terminal.readKey(1200);
+                }
+                return;
+            }
+        }
+    };
+
+    while (true) {
+        renderMain();
+        const int key = terminal.readKey(150);
+        if (key == 3 || key == 'q' || key == 'Q') return 0;
+        if (key == 1001) selected = (selected + 6) % 7;
+        else if (key == 1002) selected = (selected + 1) % 7;
+        else if (key != 10) continue;
+
+        switch (selected) {
+        case 0: {
+            std::string response;
+            if (queryStatus(Service::Overlay, response)) {
+                cppcrosshair::ipc::request(Service::Overlay, "TOGGLE", response);
+            } else if (ensureRunning(Service::Overlay, false, config.overlayBackend)) {
+                cppcrosshair::ipc::request(Service::Overlay, "SHOW", response);
+            }
+            lastStatusUpdate = {};
+            break;
+        }
+        case 1:
+            if (overlayRunning) stopService(Service::Overlay);
+            else ensureRunning(Service::Overlay, false, config.overlayBackend);
+            lastStatusUpdate = {};
+            break;
+        case 2:
+            chooseBackend();
+            lastStatusUpdate = {};
+            break;
+        case 3:
+            if (editorRunning) stopService(Service::Editor);
+            else ensureRunning(Service::Editor, true);
+            lastStatusUpdate = {};
+            break;
+        case 4:
+            runLogViewer(Service::Overlay);
+            break;
+        case 5:
+            runLogViewer(Service::Editor);
+            break;
+        case 6:
+            return 0;
+        default:
+            break;
+        }
+    }
+}
+
 int printUsageError(const std::string& error, const std::string& helpCommand) {
     std::cerr << error << "\n" << cppcrosshair::i18n::format(
         "cli.help.usage", helpCommand) << "\n";
@@ -827,8 +1016,7 @@ int main(int argc, char* argv[]) {
     cppcrosshair::i18n::installTranslations(
         application, cppcrosshair::loadConfig().language);
     if (argc == 1) {
-        printRootHelp();
-        return 0;
+        return runTui();
     }
 
     const std::string command = argv[1];
