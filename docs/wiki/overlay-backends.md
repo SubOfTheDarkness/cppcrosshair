@@ -1,38 +1,78 @@
 # Overlay backends
 
-CppCrosshair supports two rendering backends for the on-screen overlay: native Wayland and X11/XWayland.
+The overlay is rendered by a platform-specific backend. Linux builds support native Wayland and X11/XWayland; Windows builds use a native Win32 implementation. The backend is selected when the overlay process starts.
+
+## Backend availability
+
+| Operating system | Available choices |
+| --- | --- |
+| Linux | `auto`, `wayland`, `x11` (depending on build options) |
+| Windows | `auto`, `win32` |
+
+The terminal UI only lists backends compiled into the current build.
+
+## Linux: Wayland
+
+The Wayland backend uses the compositor's `wlr-layer-shell` protocol to create a transparent surface in the overlay layer. It creates a surface for each output and uses an empty input region so pointer events pass through to windows below.
+
+Runtime requirements:
+
+- A Wayland session with `WAYLAND_DISPLAY` set.
+- A compositor that advertises a usable `wlr-layer-shell` protocol.
+
+If the compositor does not provide the required protocol, an explicit Wayland request fails.
+
+## Linux: X11 and XWayland
+
+The X11 backend creates an override-redirect window and uses the X Shape extension to make the crosshair transparent to pointer input. It uses an empty input region and can run in a native X11 session or through XWayland.
+
+Runtime requirement: a usable X11 display, identified by `DISPLAY`.
+
+## Windows: native Win32
+
+The Windows backend does not use X11, Wayland or a compatibility layer. It creates a native Win32 popup window with the layered-window style and per-pixel alpha blending. The crosshair image is converted to a premultiplied-alpha image and uploaded through a 32-bit DIB section; Win32's `UpdateLayeredWindow` displays it with transparency.
+
+The window is configured to:
+
+- Stay above normal windows (`HWND_TOPMOST`).
+- Avoid activation and keyboard focus (`WS_EX_NOACTIVATE` and `SWP_NOACTIVATE`).
+- Pass mouse hit-testing through (`WS_EX_TRANSPARENT` and `HTTRANSPARENT`).
+- Remain a tool window rather than a normal taskbar window (`WS_EX_TOOLWINDOW`).
+- Use a popup window without a normal frame (`WS_POPUP`).
+
+The crosshair is centered on the primary monitor and adjusted by the configured offsets. The backend responds to display and DPI change messages by recalculating its position. The application enables per-monitor DPI awareness V2 before creating the overlay.
+
+The current implementation positions the crosshair on the primary monitor; it does not create a separate crosshair on every Windows display.
 
 ## Automatic selection
 
-The default backend is `auto`. In a Wayland session, CppCrosshair first tries native Wayland using the compositor's `wlr-layer-shell` protocol. If that protocol is unavailable and an X11 display is available, it can use X11/XWayland instead.
+The default backend is `auto`.
 
-Automatic selection only considers backends that were compiled into the installed binary.
+- On Windows, `auto` selects the native Win32 backend.
+- On Linux, `auto` tries Wayland when a Wayland session is available. If layer-shell cannot be used and an X11 display is available, it falls back to X11/XWayland. If no suitable display/backend is available, startup fails.
+
+Automatic selection only considers backends compiled into the executable.
 
 ## Choose a backend explicitly
 
-Use `--backend` with `start`, `restart`, `show` or `toggle`:
+Linux examples:
 
 ```sh
 cppcrosshair overlay start --backend auto
 cppcrosshair overlay start --backend wayland
 cppcrosshair overlay start --backend x11
-```
-
-To change the backend of an already running overlay, restart it:
-
-```sh
 cppcrosshair overlay restart --backend wayland
-cppcrosshair overlay restart --backend x11
 ```
 
-An explicit backend request is strict. If that backend was not compiled into the package or is unavailable in the current session, startup fails instead of silently falling back to another backend.
+Windows examples:
 
-## Runtime requirements
+```powershell
+cppcrosshair.exe overlay start --backend auto
+cppcrosshair.exe overlay start --backend win32
+cppcrosshair.exe overlay restart --backend win32
+```
 
-| Backend | Runtime requirement |
-| --- | --- |
-| Wayland | A Wayland session (`WAYLAND_DISPLAY`) and a compositor that advertises a usable `wlr-layer-shell` protocol. |
-| X11 / XWayland | A usable X11 display (`DISPLAY`). |
+An explicit backend request is strict. If the backend is not part of the build or is unavailable in the current session, startup fails rather than silently selecting a different backend.
 
 The active backend is reported by:
 
@@ -42,9 +82,13 @@ cppcrosshair overlay status
 
 ## Build-time options
 
-Both backends are enabled by default. A build may disable either one:
+Linux builds enable both backends by default. They can be controlled independently:
 
-- `CPPCROSSHAIR_ENABLE_X11=OFF` disables the X11 backend.
-- `CPPCROSSHAIR_ENABLE_WAYLAND=OFF` disables the Wayland backend.
+- `CPPCROSSHAIR_ENABLE_X11=OFF` disables X11.
+- `CPPCROSSHAIR_ENABLE_WAYLAND=OFF` disables Wayland.
 
-At least one backend must remain enabled. The dependencies for both backends are listed in [Installation and building](installation.md). When a backend is disabled, CMake skips its source files and its dependency checks.
+At least one Linux backend must remain enabled. CMake skips source files and dependency checks for a disabled backend.
+
+On Windows, `CPPCROSSHAIR_ENABLE_WIN32` is enabled by default and is required. The Windows build does not compile the Linux overlay backends.
+
+See [Installation and building](installation.md) for dependency and build instructions.
