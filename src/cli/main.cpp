@@ -988,20 +988,24 @@ int runTui() {
             lastStatusUpdate = {};
             break;
         }
-        case 1:
-            if (overlayRunning) stopService(Service::Overlay);
+        case 1: {
+            std::string response;
+            if (queryStatus(Service::Overlay, response)) stopService(Service::Overlay);
             else ensureRunning(Service::Overlay, false, config.overlayBackend);
             lastStatusUpdate = {};
             break;
+        }
         case 2:
             chooseBackend();
             lastStatusUpdate = {};
             break;
-        case 3:
-            if (editorRunning) stopService(Service::Editor);
+        case 3: {
+            std::string response;
+            if (queryStatus(Service::Editor, response)) stopService(Service::Editor);
             else ensureRunning(Service::Editor, true);
             lastStatusUpdate = {};
             break;
+        }
         case 4:
             runLogViewer(Service::Overlay);
             break;
