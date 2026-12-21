@@ -1,7 +1,8 @@
-name: Windows build (manual)
+name: Windows build
 
 on:
-  workflow_dispatch:
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -12,7 +13,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
-      - name: Checkout selected branch
+      - name: Checkout tagged source
         uses: actions/checkout@v4
 
       - name: Set up MSVC
